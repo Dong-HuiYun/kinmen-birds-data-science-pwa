@@ -18,6 +18,17 @@
       .tabbtn:hover{ color:var(--ink); }
       .tabbtn.on{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
       [hidden]{ display:none !important; }
+
+      .tourbtn{ flex:0 0 auto; margin-left:auto; border:1px solid var(--accent); background:var(--accent-soft); color:var(--accent); border-radius:999px; padding:8px 16px; font-size:15px; font-weight:800; cursor:pointer; white-space:nowrap; }
+      .tourcard{ position:fixed; left:50%; transform:translateX(-50%); bottom:18px; z-index:100; width:min(680px, calc(100vw - 24px)); background:var(--surface); color:var(--ink); border:2px solid var(--accent); border-radius:16px; box-shadow:0 12px 40px rgba(0,0,0,.28); padding:16px 18px; }
+      .tourcard h3{ margin:0 0 6px; font-size:18px; }
+      .tourcard p{ margin:6px 0; line-height:1.55; }
+      .tourcard .jasp{ background:var(--accent-soft); border-radius:10px; padding:8px 12px; font-weight:700; }
+      .tournav{ display:flex; gap:8px; align-items:center; margin-top:12px; }
+      .tournav .spacer{ flex:1; }
+      .tournav button{ border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:999px; padding:8px 16px; font-weight:700; cursor:pointer; }
+      .tournav button.primary{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+      .tourprog{ color:var(--muted); font-size:13px; font-weight:700; }
     </style>
     <style>
       :root{
@@ -306,6 +317,7 @@
         <button type="button" class="tabbtn" data-tab="sdg">SDG 與 USR</button>
         <button type="button" class="tabbtn" data-tab="species">物種與地圖</button>
         <button type="button" class="tabbtn" data-tab="apa">APA 與方法</button>
+        <button type="button" class="tourbtn" id="tourBtn">▶ RQ 導覽＋JASP 對照</button>
       </nav>
 
       <section class="panel" aria-label="篩選與參數">
@@ -653,6 +665,19 @@
       <footer>
         資料來源：<a href="https://kinmen-birds.pages.dev" target="_blank" rel="noopener">金門鳥類生態互動地圖</a>正式 API（鳥種主檔／棲地熱點／ iNaturalist 同步鳥訊／站內社群回報／金門天氣）；備援快照擷取於 2026-12-17 01:32（社群回報 01:42、天氣 01:30，Asia/Taipei），內容與擷取當下正式 API 及 JASP 分析用 CSV 一致。辨識模型資料（照片 v2 物種彙總／語音 Xeno-canto 彙總與 BirdNET benchmark）為研究者模型訓練彙總快照。外部開放資料：GBIF（api.gbif.org，金門周邊矩形鳥綱紀錄）與 Open-Meteo 海洋 API（marine-api.open-meteo.com）於瀏覽器端即時抓取、失敗退回快照；TBIA（tbiadata.tw，金門縣鳥類紀錄）因無跨域許可使用建置快照，快照擷取於 2026-12-17 11:37（Asia/Taipei）。聯合國 SDG API（unstats.un.org/sdgapi，指標 15.5.1 紅皮書指數 ER_RSK_LST，全球與東亞）於瀏覽器端即時抓取、失敗退回快照；臺灣 15.5.1 官方值 0.8618（2024，農業部）引自臺灣永續發展目標。統計量皆於瀏覽器端即時計算，未經伺服器處理。
       </footer>
+    </div>
+    <div class="tourcard" id="tourCard" hidden role="dialog" aria-label="RQ 導覽">
+      <div class="tourprog" id="tourProg"></div>
+      <h3 id="tourTitle"></h3>
+      <p id="tourBody"></p>
+      <p class="jasp" id="tourJasp"></p>
+      <p id="tourConcl"></p>
+      <div class="tournav">
+        <button type="button" id="tourClose">結束導覽</button>
+        <span class="spacer"></span>
+        <button type="button" id="tourPrev">上一步</button>
+        <button type="button" class="primary" id="tourNext">下一步</button>
+      </div>
     </div>
 
     <script src="data.js"></script>

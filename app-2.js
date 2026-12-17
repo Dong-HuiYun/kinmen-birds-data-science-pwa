@@ -1011,7 +1011,70 @@
             document.getElementById("tabBar").scrollIntoView({ block: "start" });
           });
         });
+        window.__showTab = showTab;
         window.addEventListener("hashchange", function () { showTab(location.hash.replace("#", ""), false); });
         showTab(location.hash.replace("#", "") || "overview", false);
+      })();
+
+      /* ================= RQ 導覽＋JASP 對照模式 ================= */
+      (function initTour() {
+        var steps = [
+          { tab: "overview", title: "RQ1：居留型態與出現月份／觀測次數",
+            body: "問題：不同居留型態（留鳥、冬候鳥、夏候鳥、過境鳥）的出現月份數與觀測次數是否不同？方法：Kruskal–Wallis 檢定（觀測次數右偏、非常態）。",
+            jasp: "JASP 對照（預跑值，正式待核對）：出現月份 H(3) = 36.66，p < .001，ε² = .35；觀測次數 H(3) = 10.23，p = .017，ε² = .08。",
+            concl: "結論：留鳥出現月份顯著多於其他三類（Holm 校正），符合留鳥全年在地、候鳥季節性出現的生態預期。" },
+          { tab: "charts", title: "RQ2：出現月份數與觀測次數的相關",
+            body: "問題：出現月份愈多的鳥種，觀測次數是否愈多？方法：Spearman 等級相關（散佈圖見本頁）。",
+            jasp: "JASP 對照：ρ(98) = .46，p < .001。",
+            concl: "結論：中度正相關；但觀測次數混雜賞鳥努力量，不能解讀為族群量。" },
+          { tab: "overview", title: "RQ3：保育類與非保育類的觀測次數",
+            body: "問題：保育類（16 種）是否比非保育類（84 種）更常被觀測？方法：Mann–Whitney U 檢定。",
+            jasp: "JASP 對照：U = 656.50，p = .888，rank-biserial r = .02（若 JASP 顯示 687.50 為互補 U，屬正常）。",
+            concl: "結論：無顯著差異——保育身分不代表更常被記錄，監測不能只靠熱門物種的紀錄量。" },
+          { tab: "charts", title: "RQ4：居留型態與熱點豐度",
+            body: "問題：居留型態與熱點豐度等級是否相關？方法：卡方獨立性檢定（237 筆熱點紀錄）。原始 4×4 最小期望次數 0.70 違反假設，合併為二分豐度 4×2。",
+            jasp: "JASP 對照：χ²(3, N = 237) = 6.39，p = .094，Cramér's V = .16（只報合併版）。",
+            concl: "結論：合併後未達顯著；地點排行顯示烈嶼陵水湖、慈湖等熱點豐富度最高，可作 USR 保育優先序依據。" },
+          { tab: "models", title: "RQ5：辨識模型訓練資料與觀測次數",
+            body: "問題：照片／語音訓練資料量與觀測次數是否相關？方法：Spearman 相關（照片 19,397 張、語音 1,394 筆）。",
+            jasp: "JASP 對照：照片×觀測 ρ = .29，p = .004；語音×觀測 ρ = -.14，p = .173（語音每種上限 15 筆，截斷效應）。融合模型準確率 .8524。",
+            concl: "結論：常見種照片較多，模型可能對稀有種較弱；語音受上限截斷，未顯著應保守解讀。" },
+          { tab: "external", title: "RQ6：跨來源紀錄量對照（GBIF／TBIA）",
+            body: "問題：本站觀測次數與外部開放資料的物種紀錄量排序是否一致？方法：Spearman 相關（GBIF 周邊矩形、TBIA 金門縣）。",
+            jasp: "JASP 對照：本站×GBIF ρ = .71、本站×TBIA ρ = .71、GBIF×TBIA ρ = .97，皆 p < .001。",
+            concl: "結論：排序高度一致，支持觀測次數作為相對常見程度指標；惟來源重疊，不構成獨立驗證，筆數不可相加。" },
+          { tab: "sdg", title: "SDG 與 USR：從分析到在地行動",
+            body: "框架：SDG 15（15.5.1 紅皮書指數）為主，延伸 14／13／11／4／17／8.9；USR 回應保育熱點優先序、賞鳥分流、生態教育三個金門在地問題。",
+            jasp: "官方對照：紅皮書指數全球 2025 年 0.745、東亞 0.814（聯合國 SDG API 即時）；臺灣 15.5.1 為 0.8618（2024），範圍不同不可直接比較。",
+            concl: "結論：代理指標支持監測與教育，不宣稱達成 SDG 目標；成效以回報筆數、監測覆蓋等過程指標量測。" }
+        ];
+        var idx = 0;
+        var card = document.getElementById("tourCard");
+        function render() {
+          var s = steps[idx];
+          document.getElementById("tourProg").textContent = "RQ 導覽 " + (idx + 1) + "／" + steps.length + "（JASP 數字為預跑值，正式以 JASP 核對為準）";
+          document.getElementById("tourTitle").textContent = s.title;
+          document.getElementById("tourBody").textContent = s.body;
+          document.getElementById("tourJasp").textContent = s.jasp;
+          document.getElementById("tourConcl").textContent = s.concl;
+          document.getElementById("tourPrev").disabled = idx === 0;
+          document.getElementById("tourNext").textContent = idx === steps.length - 1 ? "完成" : "下一步";
+          if (window.__showTab) window.__showTab(s.tab, true);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        document.getElementById("tourBtn").addEventListener("click", function () {
+          idx = 0; card.hidden = false;
+          var reset = document.getElementById("resetBtn");
+          if (reset) reset.click();
+          render();
+        });
+        document.getElementById("tourNext").addEventListener("click", function () {
+          if (idx >= steps.length - 1) { card.hidden = true; return; }
+          idx++; render();
+        });
+        document.getElementById("tourPrev").addEventListener("click", function () {
+          if (idx > 0) { idx--; render(); }
+        });
+        document.getElementById("tourClose").addEventListener("click", function () { card.hidden = true; });
       })();
 
