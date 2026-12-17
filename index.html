@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>金門鳥類資料科學互動儀表板</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root{
+        --bg:#eef3ef; --surface:#ffffff; --surface2:#e3ece5; --ink:#1a2a23; --muted:#5a6f64;
+        --line:#cfdcd2; --accent:#0e6b5c; --accent-ink:#ffffff; --accent-soft:#dcefe8;
+        --warn:#b3541e; --bad:#b3352c; --good:#1e7a46;
+        --res-resident:#2e7d4f; --res-winter:#2f6fb2; --res-summer:#c77400; --res-passage:#7a5fb0;
+        --shadow:0 1px 3px rgba(20,40,30,.10), 0 6px 18px rgba(20,40,30,.06);
+        --radius:14px;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#0e1512; --surface:#182420; --surface2:#1f2f28; --ink:#e4efe7; --muted:#9db3a6;
+          --line:#2e4438; --accent:#3cb598; --accent-ink:#0c1712; --accent-soft:#1d3a31;
+          --warn:#e08b4e; --bad:#e0705f; --good:#5cc184;
+          --res-resident:#5cb57e; --res-winter:#6ea8dd; --res-summer:#e8a54b; --res-passage:#b294dd;
+          --shadow:0 1px 3px rgba(0,0,0,.4), 0 6px 18px rgba(0,0,0,.3);
+        }
+      }
+      *{ box-sizing:border-box; }
+      html{ scroll-behavior:smooth; }
+      body{ margin:0; background:var(--bg); color:var(--ink);
+        font-family:"Noto Sans TC", system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+        font-size:15px; line-height:1.55; }
+      .wrap{ max-width:1240px; margin:0 auto; padding:20px 16px 40px; }
+      h1,h2,h3{ font-family:"Noto Serif TC","Noto Sans TC",serif; line-height:1.3; margin:0; }
+      h1{ font-size:clamp(24px,4.5vw,36px); font-weight:900; letter-spacing:.01em; }
+      h2{ font-size:19px; font-weight:700; }
+      h3{ font-size:15.5px; font-weight:700; }
+      p{ margin:0; }
+      a{ color:var(--accent); }
+      .lede{ color:var(--muted); margin-top:8px; max-width:72ch; }
+      .lede b{ color:var(--ink); }
+
+      /* status bar */
+      .statusbar{ display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin-top:14px;
+        background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);
+        padding:10px 14px; box-shadow:var(--shadow); }
+      .pill{ display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:700;
+        border-radius:999px; padding:4px 12px; min-height:28px; }
+      .pill.live{ background:var(--accent-soft); color:var(--accent); }
+      .pill.snap{ background:#f6e3cd; color:var(--warn); }
+      @media (prefers-color-scheme: dark){ .pill.snap{ background:#3d2c1a; } }
+      .pill .dot{ width:8px; height:8px; border-radius:50%; background:currentColor; }
+      .statusbar .meta{ font-size:13px; color:var(--muted); }
+      .statusbar .spacer{ flex:1; }
+      button{ font:inherit; cursor:pointer; border:1px solid var(--line); background:var(--surface);
+        color:var(--ink); border-radius:10px; padding:6px 14px; font-weight:500; }
+      button:hover{ border-color:var(--accent); }
+      button.primary{ background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:700; }
+      button.small{ padding:3px 10px; font-size:13px; min-height:2rem; }
+
+      /* controls */
+      .panel{ background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);
+        box-shadow:var(--shadow); padding:16px; margin-top:16px; }
+      .panel > .panel-head{ display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+      .panel-head .hint{ font-size:13px; color:var(--muted); }
+      .controls{ display:grid; grid-template-columns:repeat(12,1fr); gap:14px 18px; }
+      .ctl{ grid-column:span 4; min-width:0; }
+      .ctl.wide{ grid-column:span 6; }
+      .ctl label.lab, .ctl .lab{ display:block; font-size:13px; font-weight:700; color:var(--muted); margin-bottom:6px; }
+      .ctl .val{ color:var(--accent); font-weight:700; }
+      .chips{ display:flex; flex-wrap:wrap; gap:8px; }
+      .chip{ display:inline-flex; align-items:center; gap:7px; border:1.5px solid var(--line);
+        border-radius:999px; padding:7px 13px; cursor:pointer; font-size:14px; min-height:38px;
+        background:var(--surface); user-select:none; }
+      .chip input{ width:17px; height:17px; accent-color:var(--accent); margin:0; }
+      .chip .sw{ width:10px; height:10px; border-radius:3px; }
+      .chip:has(input:checked){ border-color:var(--accent); background:var(--accent-soft); font-weight:700; }
+      select, input[type="search"], input[type="text"]{ font:inherit; width:100%; padding:6px 10px;
+        border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink); }
+      input[type="range"]{ width:100%; accent-color:var(--accent); min-height:2.25rem; }
+      .switchrow{ display:flex; flex-wrap:wrap; gap:8px 22px; align-items:center; }
+      .switch{ display:inline-flex; align-items:center; gap:9px; cursor:pointer; min-height:38px; font-size:14px; position:relative; }
+      .switch input{ position:absolute; left:0; top:50%; transform:translateY(-50%); width:44px; height:26px; opacity:1; appearance:none; -webkit-appearance:none; background:transparent; border:0; margin:0; cursor:pointer; z-index:1; }
+      .switch .track{ width:44px; height:24px; border-radius:999px; background:var(--surface2);
+        border:1px solid var(--line); position:relative; flex:none; transition:background .15s; }
+      .switch .track::after{ content:""; position:absolute; top:2px; left:2px; width:18px; height:18px;
+        border-radius:50%; background:var(--surface); border:1px solid var(--line); transition:left .15s; }
+      .switch input:checked + .track{ background:var(--accent); }
+      .switch input:checked + .track::after{ left:22px; }
+      .switch input:focus-visible + .track{ outline:2px solid var(--accent); outline-offset:2px; }
+
+      /* stat cards */
+      .stats{ display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:16px; }
+      .stat{ background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);
+        box-shadow:var(--shadow); padding:12px 14px; }
+      .stat .k{ font-size:12.5px; color:var(--muted); font-weight:700; }
+      .stat .v{ font-size:26px; font-weight:900; font-family:"Noto Serif TC",serif; margin-top:2px; }
+      .stat .s{ font-size:12.5px; color:var(--muted); }
+      .tests{ display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:12px; }
+      .test{ background:var(--surface); border:1px solid var(--line); border-top:4px solid var(--accent);
+        border-radius:var(--radius); box-shadow:var(--shadow); padding:12px 14px; }
+      .test .k{ font-size:13px; font-weight:700; }
+      .test .v{ font-size:21px; font-weight:900; font-family:"Noto Serif TC",serif; margin:3px 0 1px; }
+      .test .s{ font-size:12.5px; color:var(--muted); }
+      .sig{ font-weight:700; }
+      .sig.yes{ color:var(--good); } .sig.no{ color:var(--muted); }
+      .na{ color:var(--warn); font-weight:700; font-size:15px; }
+
+      /* charts */
+      .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+      .seg{ display:inline-flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+      .seg button{ border:0; border-radius:0; padding:5px 12px; min-height:2.25rem; background:var(--surface); font-size:13.5px; }
+      .seg button.on{ background:var(--accent); color:var(--accent-ink); font-weight:700; }
+      .chartbox svg{ width:100%; height:auto; display:block; }
+      .axis text{ font-size:11px; fill:var(--muted); }
+      .axis line, .grid line{ stroke:var(--line); }
+      .pt{ cursor:pointer; }
+      .pt:hover{ stroke:var(--ink); stroke-width:1.5; }
+      .caption{ font-size:12.5px; color:var(--muted); margin-top:8px; }
+
+      /* heatmap */
+      .heat{ display:grid; gap:3px; font-size:12px; }
+      .heat .hrow{ display:grid; grid-template-columns:86px repeat(12,1fr); gap:3px; align-items:stretch; }
+      .heat .hname{ display:flex; align-items:center; font-weight:500; padding-right:4px; overflow:hidden;
+        white-space:nowrap; text-overflow:ellipsis; }
+      .heat .hname button{ all:unset; cursor:pointer; min-height:32px; display:flex; align-items:center; width:100%; }
+      .heat .hname button:hover{ color:var(--accent); font-weight:700; }
+      .heat .cell{ border-radius:5px; min-height:26px; display:flex; align-items:center; justify-content:center;
+        font-size:11px; font-variant-numeric:tabular-nums; }
+      .heat .mhead{ text-align:center; color:var(--muted); font-weight:700; padding:2px 0; }
+      .heat .mhead.sel{ color:var(--accent); }
+      .heat .cell.selcol{ outline:2px solid var(--accent); outline-offset:-2px; }
+
+      /* location bars */
+      .locrow{ display:grid; grid-template-columns:110px 1fr 74px; gap:10px; align-items:center; padding:5px 0; }
+      .locrow .lname{ all:unset; cursor:pointer; font-size:14px; min-height:36px; display:flex; align-items:center; }
+      .locrow .lname:hover{ color:var(--accent); font-weight:700; }
+      .locrow .bar{ height:16px; background:var(--surface2); border-radius:6px; overflow:hidden; }
+      .locrow .bar i{ display:block; height:100%; background:var(--accent); border-radius:6px; }
+      .locrow .lval{ font-size:13px; color:var(--muted); text-align:right; font-variant-numeric:tabular-nums; }
+      .locrow.sel .lname{ color:var(--accent); font-weight:700; }
+
+      /* explorer */
+      .grid3{ display:grid; grid-template-columns:270px 1fr 245px 245px; gap:16px; align-items:start; }
+      .splist{ max-height:520px; overflow:auto; margin-top:8px; }
+      .spitem{ display:flex; width:100%; align-items:center; gap:8px; text-align:left; border:0; border-bottom:1px solid var(--line);
+        border-radius:0; padding:8px 6px; min-height:44px; background:transparent; }
+      .spitem:hover{ background:var(--surface2); }
+      .spitem.sel{ background:var(--accent-soft); }
+      .spitem .nm{ font-weight:700; }
+      .spitem .ob{ margin-left:auto; color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; flex:none; }
+      .tag{ display:inline-block; font-size:11.5px; font-weight:700; border-radius:999px; padding:1px 8px; color:#fff; flex:none; }
+      @media (prefers-color-scheme: dark){ .tag{ color:#0c1712; } }
+      .tag.resident{ background:var(--res-resident); } .tag.winter{ background:var(--res-winter); }
+      .tag.summer{ background:var(--res-summer); } .tag.passage{ background:var(--res-passage); }
+      .tag.prot{ background:var(--bad); } .tag.alien{ background:#6b6f52; }
+      .detail h3{ font-size:20px; }
+      .detail .sci{ font-style:italic; color:var(--muted); }
+      .kv{ display:grid; grid-template-columns:repeat(auto-fit,minmax(105px,1fr)); gap:8px; margin:12px 0; }
+      .kv div{ background:var(--surface2); border-radius:10px; padding:8px 10px; }
+      .kv .k{ font-size:12px; color:var(--muted); font-weight:700; }
+      .kv .v{ font-weight:700; font-size:16px; }
+      .monthbars{ display:grid; grid-template-columns:repeat(12,1fr); gap:4px; align-items:end; height:74px; margin-top:6px; }
+      .monthbars .mb{ background:var(--accent); border-radius:4px 4px 0 0; min-height:2px; opacity:.85; }
+      .monthbars .mb.off{ background:var(--line); }
+      .monthlabs{ display:grid; grid-template-columns:repeat(12,1fr); gap:4px; font-size:11px; color:var(--muted); text-align:center; }
+      .linklist{ list-style:none; margin:8px 0 0; padding:0; }
+      .linklist li{ padding:7px 0; border-bottom:1px solid var(--line); font-size:14px; }
+      .linklist li:last-child{ border-bottom:0; }
+      .chipset{ display:flex; flex-wrap:wrap; gap:7px; margin-top:8px; }
+      .spchip{ border:1px solid var(--line); border-radius:999px; padding:5px 12px; font-size:13.5px; min-height:36px; }
+      .spchip:hover{ border-color:var(--accent); color:var(--accent); }
+      .empty{ color:var(--muted); padding:18px 6px; font-size:14px; }
+      .inatlist{ list-style:none; margin:8px 0 0; padding:0; max-height:520px; overflow:auto; }
+      .inatlist li{ padding:8px 0; border-bottom:1px solid var(--line); font-size:13.5px; }
+      .inatlist .d{ color:var(--muted); font-size:12px; }
+      .inatlist button{ all:unset; cursor:pointer; font-weight:700; min-height:32px; display:inline-flex; align-items:center; }
+      .inatlist button:hover{ color:var(--accent); }
+
+      /* warnings / advanced tests / export */
+      .warnbanner{ margin-top:16px; background:#fdf1e3; border:1px solid var(--warn);
+        border-radius:var(--radius); padding:12px 16px; box-shadow:var(--shadow); font-size:14px; }
+      @media (prefers-color-scheme: dark){ .warnbanner{ background:#3d2c1a; } }
+      .warnbanner ul{ margin:6px 0 0; padding-left:20px; }
+      .warnbanner li{ margin-bottom:3px; }
+      .tests2{ grid-template-columns:repeat(2,1fr); }
+      .tests3{ grid-template-columns:repeat(3,1fr); }
+      .exportrow{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:12px;
+        border-top:1px dashed var(--line); padding-top:12px; }
+      .exportrow .hint{ font-size:13px; color:var(--muted); flex:1; min-width:220px; }
+
+      /* weather */
+      .wx-main{ display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }
+      .wx-temp{ font-size:44px; font-weight:900; font-family:"Noto Serif TC",serif; line-height:1; }
+      .wx-cond{ font-size:19px; font-weight:700; }
+      .wx-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(92px,1fr)); gap:8px; margin:12px 0; }
+      .wx-grid > div{ background:var(--surface2); border-radius:10px; padding:8px 10px; }
+      .wx-grid .k{ font-size:12px; color:var(--muted); font-weight:700; }
+      .wx-grid .v{ font-weight:700; font-size:16px; }
+      .wx-tip{ font-size:14px; background:var(--accent-soft); border-radius:10px; padding:10px 12px; }
+
+      /* EDA table */
+      .dtable{ width:100%; border-collapse:collapse; font-size:13.5px; }
+      .dtable th, .dtable td{ text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+      .dtable th{ color:var(--muted); font-size:12.5px; white-space:nowrap; }
+      .dtable td.nm{ font-weight:700; white-space:nowrap; }
+      #benchBody td.nm{ white-space:normal; overflow-wrap:anywhere; }
+      .dtable td.num{ font-variant-numeric:tabular-nums; white-space:nowrap; }
+
+      /* map */
+      .mapbox svg{ width:100%; height:auto; display:block; }
+      .map-toggles{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+      .map-toggles .chip{ font-size:13.5px; }
+      .maplegend{ display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:10px; font-size:13.5px; align-items:center; }
+      .maplegend .dotp{ display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:6px; vertical-align:-1px; }
+
+      /* recommendation */
+      .reco{ border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-top:10px; }
+      .reco .rt{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+      .reco .rname{ font-size:17px; font-weight:900; font-family:"Noto Serif TC",serif; }
+      .reco .rscore{ margin-left:auto; font-weight:900; color:var(--accent); font-size:19px; white-space:nowrap; }
+      .reco .rreason{ font-size:14px; margin-top:5px; }
+      .reco .rspecies{ font-size:13.5px; color:var(--muted); margin-top:4px; }
+      .rank-badge{ display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px;
+        border-radius:50%; background:var(--accent); color:var(--accent-ink); font-weight:900; font-size:14px; flex:none; }
+
+      /* APA */
+      .apa-text{ font-size:15px; line-height:1.8; background:var(--surface2); border-radius:10px; padding:14px 16px; }
+      .apa-text i{ font-style:italic; }
+      .baseline{ font-size:14px; line-height:1.75; }
+      .baseline li{ margin-bottom:6px; }
+      .matchline{ margin-top:10px; font-size:13.5px; font-weight:700; }
+      .matchline.ok{ color:var(--good); } .matchline.diff{ color:var(--muted); }
+      .notes{ font-size:14px; line-height:1.8; color:var(--ink); }
+      .notes li{ margin-bottom:5px; }
+      footer{ margin-top:22px; font-size:13px; color:var(--muted); }
+
+      @media (max-width:1020px){
+        .stats{ grid-template-columns:repeat(3,1fr); }
+        .tests{ grid-template-columns:repeat(2,1fr); }
+        .grid3{ grid-template-columns:1fr 1fr; }
+        .grid3 .col-inat{ grid-column:span 2; }
+        .grid3 .col-rep{ grid-column:span 2; }
+        .inatlist{ max-height:300px; }
+      }
+      @media (max-width:760px){
+        .wrap{ padding:14px 10px 32px; }
+        .controls .ctl, .controls .ctl.wide{ grid-column:span 12; }
+        .grid2{ grid-template-columns:1fr; }
+        .grid3{ grid-template-columns:1fr; }
+        .grid3 .col-inat{ grid-column:span 1; }
+        .grid3 .col-rep{ grid-column:span 1; }
+        .stats{ grid-template-columns:repeat(2,1fr); }
+        .tests{ grid-template-columns:1fr; }
+        .heat .hrow{ grid-template-columns:64px repeat(12,1fr); }
+        .heat .cell{ font-size:10px; min-height:24px; }
+        .locrow{ grid-template-columns:88px 1fr 62px; }
+        .splist{ max-height:340px; }
+      }
+      @media (prefers-reduced-motion: reduce){
+        html{ scroll-behavior:auto; } *{ transition:none !important; }
+      }
+    </style>
+      <meta name="description" content="金門鳥類資料科學互動儀表板：七個資料集即時串接、EDA、假設檢定與 APA 結果，即時重算。" />
+    <meta name="theme-color" content="#0e6b5c" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon.svg" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="金門鳥類儀表板" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1>金門鳥類資料科學互動儀表板</h1>
+        <p class="lede">串接七個資料集——<b>鳥種主檔（100 種）</b>、<b>棲地熱點紀錄（237 筆）</b>、<b>iNaturalist 近期鳥訊</b>、<b>站內社群回報（已審核通過）</b>、<b>金門即時天氣（CWA）</b>，以及<b>照片辨識模型訓練資料</b>與<b>語音辨識模型訓練資料</b>兩個模型彙總資料集（後兩者為訓練彙總快照，非即時 API）——調整任何篩選或參數，下方統計量、檢定結果、圖表、地圖點位、今日推薦、社群回報列表、模型資料統計與 APA 結果敘述都會<b>即時重算</b>。統計方法因觀測次數明顯右偏而採無母數檢定（Spearman、Kruskal–Wallis、Mann–Whitney U），與 JASP 正式分析使用同一套方法互相核對。</p>
+        <div class="statusbar" role="status">
+          <span class="pill live" id="srcPill"><span class="dot"></span><span id="srcPillText">資料載入中…</span></span>
+          <span class="meta" id="srcMeta">正在連線正式 API…</span>
+          <span class="pill snap"><span class="dot"></span>辨識模型資料：訓練彙總快照（非即時 API）</span>
+          <span class="spacer"></span>
+          <button type="button" id="refreshBtn">重新抓取 API</button>
+        </div>
+      </header>
+
+      <section class="panel" aria-label="篩選與參數">
+        <div class="panel-head"><h2>篩選與參數</h2><span class="hint">任一調整都會即時重算下方所有統計與圖表</span><span class="spacer" style="flex:1"></span><button type="button" class="small" id="resetBtn">重設為全資料</button></div>
+        <div class="controls">
+          <div class="ctl wide">
+            <span class="lab">居留型態（可多選）</span>
+            <div class="chips" id="resChips"></div>
+          </div>
+          <div class="ctl">
+            <label class="lab" for="protSel">保育狀態</label>
+            <select id="protSel">
+              <option value="all">全部</option>
+              <option value="protected">保育類（I／II／III 級）</option>
+              <option value="unprotected">非保育類</option>
+              <option value="I">第一級保育類</option>
+              <option value="II">第二級保育類</option>
+              <option value="III">第三級保育類</option>
+            </select>
+          </div>
+          <div class="ctl">
+            <label class="lab" for="locSel">棲地熱點地點</label>
+            <select id="locSel"><option value="all">全部地點</option></select>
+          </div>
+          <div class="ctl">
+            <label class="lab" for="monthRange">出現月份篩選：<span class="val" id="monthVal">全部月份</span></label>
+            <input type="range" id="monthRange" min="0" max="12" step="1" value="0" />
+          </div>
+          <div class="ctl">
+            <label class="lab" for="obsRange">觀測次數門檻（至少）：<span class="val" id="obsVal">0</span></label>
+            <input type="range" id="obsRange" min="0" max="355" step="5" value="0" />
+          </div>
+          <div class="ctl">
+            <span class="lab">分析選項</span>
+            <div class="switchrow">
+              <label class="switch"><input type="checkbox" id="logToggle" /><span class="track"></span>log 尺度（觀測次數）</label>
+              <label class="switch"><input type="checkbox" id="outToggle" /><span class="track"></span>排除異常值（Tukey）</label>
+            </div>
+          </div>
+        </div>
+        <p class="caption" id="filterSummary"></p>
+        <div class="exportrow">
+          <button type="button" class="primary" id="exportCsvBtn">匯出目前篩選 CSV（給 JASP）</button>
+          <span class="hint">下載目前篩選後的鳥種子集（欄位與 birds_jasp.csv 相同，含 UTF-8 BOM），在 JASP 開啟即可重跑檢定，與本頁即時值逐項對照。</span>
+          <span id="exportMsg" style="font-size:13px; color:var(--good); font-weight:700;"></span>
+        </div>
+      </section>
+
+      <div class="warnbanner" id="warnBanner" hidden></div>
+
+      <section class="stats" id="statCards" aria-label="描述統計"></section>
+      <section class="tests" id="testCards" aria-label="統計檢定結果"></section>
+      <section class="tests tests2" id="testCards2" aria-label="進階檢定結果"></section>
+
+      <div class="grid2">
+        <section class="panel" aria-label="金門即時天氣">
+          <div class="panel-head"><h2>金門即時天氣（第五資料集）</h2><span class="hint" id="wxSrc"></span></div>
+          <div id="wxCard"><p class="empty">天氣載入中…</p></div>
+        </section>
+        <section class="panel" aria-label="今日推薦賞鳥">
+          <div class="panel-head"><h2>今日推薦賞鳥</h2><span class="hint" id="recoMeta"></span></div>
+          <div id="recoList"></div>
+          <p class="caption">推薦分數（0–100）＝物種豐富度 40% ＋ 本月觀測活躍度 30% ＋ 近期紀錄涵蓋率 30%（該地鳥種出現在社群回報或 iNaturalist 鳥訊中的比例），再依天氣調整：降雨或強風時整體降權並在上方註明。此為依現有資料計算的建議排序，不是鳥況保證；實際出現仍受當日天候、潮汐與觀察努力量影響。</p>
+        </section>
+      </div>
+
+      <div class="grid2">
+        <section class="panel chartbox">
+          <div class="panel-head"><h2>箱型圖</h2><span class="spacer" style="flex:1"></span>
+            <span class="seg" role="group" aria-label="箱型圖變項">
+              <button type="button" id="boxObsBtn" class="on">觀測次數</button>
+              <button type="button" id="boxMonBtn">出現月份數</button>
+            </span></div>
+          <div id="boxChart"></div>
+          <p class="caption">盒內為 IQR、盒中線為中位數、鬚線延伸至 1.5×IQR 內最遠值、圓點為界外值。依目前篩選即時重算。</p>
+        </section>
+        <section class="panel chartbox">
+          <div class="panel-head"><h2>散佈圖：出現月份數 × 觀測次數</h2></div>
+          <div id="scatterChart"></div>
+          <p class="caption">每點為一種鳥，顏色為居留型態；點選任一點可在下方查看該鳥種的跨資料集明細。Spearman ρ 顯示於上方檢定卡。</p>
+        </section>
+      </div>
+
+      <div class="grid2">
+        <section class="panel">
+          <div class="panel-head"><h2>月份熱力圖</h2><span class="hint">觀測次數前 15 名鳥種 × 12 個月</span></div>
+          <div class="heat" id="heatmap"></div>
+          <p class="caption">格值為該鳥種該月觀測紀錄數，顏色深淺以本圖最大值為基準；點選鳥名查看明細。</p>
+        </section>
+        <section class="panel">
+          <div class="panel-head"><h2>地點物種豐富度排行</h2><span class="hint">依目前鳥種篩選重算</span></div>
+          <div id="locRank"></div>
+          <p class="caption">豐富度＝該地點在熱點資料中出現的不同鳥種數。點選地點查看該地鳥種清單。</p>
+        </section>
+      </div>
+
+      <section class="panel" aria-label="EDA 資料品質">
+        <div class="panel-head"><h2>EDA 資料品質面板</h2><span class="hint">缺失值、分布型態與異常值——決定統計方法前的探索結果，隨篩選即時重算</span></div>
+        <table class="dtable">
+          <thead><tr><th>資料集</th><th>列數</th><th>缺失值與品質註記</th></tr></thead>
+          <tbody id="edaTable"></tbody>
+        </table>
+        <div class="grid2" style="margin-top:16px;">
+          <div>
+            <h3>觀測次數分布直方圖（目前篩選）</h3>
+            <div class="chartbox" id="histChart" style="margin-top:8px;"></div>
+            <p class="caption" id="histCaption"></p>
+          </div>
+          <div>
+            <h3>常態性檢定</h3>
+            <div id="edaNorm" style="margin-top:8px;"></div>
+            <h3 style="margin-top:14px;">異常值清單（Tukey 1.5 × IQR）</h3>
+            <div id="outlierList" style="margin-top:6px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="辨識模型資料集">
+        <div class="panel-head"><h2>辨識模型資料集（第六、第七資料集）</h2><span class="hint">來源：辨識模型訓練彙總快照——照片為 v2 物種彙總、語音為 Xeno-canto 錄音彙總與 BirdNET benchmark，<b>非即時 API</b>；以學名與鳥種主檔串接（100／100 種對上）。下方統計與圖表隨上方篩選同步重算。</span></div>
+        <div class="grid2">
+          <div>
+            <h3>照片辨識模型訓練資料</h3>
+            <div class="kv" id="photoStats" style="margin-top:10px;"></div>
+            <h3 style="margin-top:14px;">每種訓練影像總數分布</h3>
+            <div class="chartbox" id="photoHist" style="margin-top:8px;"></div>
+            <h3 style="margin-top:14px;">訓練量前 12 名：金門在地 vs 遷移擴充</h3>
+            <div id="photoStack" style="margin-top:8px;"></div>
+            <p class="caption" id="photoNote"></p>
+          </div>
+          <div>
+            <h3>語音辨識模型訓練資料（Xeno-canto）</h3>
+            <div class="kv" id="audioStats" style="margin-top:10px;"></div>
+            <div id="audioGaps" style="margin-top:6px;"></div>
+            <h3 style="margin-top:14px;">語音辨識 benchmark（三方案比較）</h3>
+            <table class="dtable" style="margin-top:6px;">
+              <thead><tr><th>方案</th><th>Accuracy</th><th>Top-3</th><th>Macro-F1</th></tr></thead>
+              <tbody id="benchBody"></tbody>
+            </table>
+            <p class="caption">評估方式：錄音級 7 折分組交叉驗證（同一支錄音切出的片段不跨折），無資料洩漏；僅納入錄音 ≥ 4 筆的物種。融合方案三項指標皆最佳。</p>
+          </div>
+        </div>
+        <div style="margin-top:18px;">
+          <h3>多模態完整度：照片訓練量 × 語音錄音數</h3>
+          <div class="chartbox" id="mmScatter" style="margin-top:8px;"></div>
+          <p class="caption">每點為一種鳥（顏色為居留型態），虛線為兩軸中位數；右上為雙模態齊全、左下為雙模態短板。點選任一點查看該鳥種明細。語音錄音每種上限 15 筆，多數物種集中在 15 筆一線（天花板截斷）。</p>
+          <div class="tests tests3" id="mmCorr"></div>
+          <h3 style="margin:16px 0 8px;">多模態相關 APA 敘述（即時生成）</h3>
+          <div class="apa-text" id="apaModel"></div>
+          <div style="margin-top:10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <button type="button" id="copyApaModelBtn">複製多模態 APA 敘述</button>
+            <span id="copyMsgModel" style="font-size:13px; color:var(--good); font-weight:700;"></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="跨資料集檢視">
+        <div class="panel-head"><h2>跨資料集檢視</h2><span class="hint">鳥種 ↔ 熱點地點 ↔ iNaturalist 紀錄 ↔ 社群回報，以 slug 串接</span></div>
+        <div class="grid3">
+          <div>
+            <label class="lab" for="spSearch" style="display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px;">鳥種清單（目前篩選結果，依觀測次數排序）</label>
+            <input type="search" id="spSearch" placeholder="搜尋中文名／英文名／學名…" />
+            <div class="splist" id="spList"></div>
+          </div>
+          <div class="detail" id="detailPanel">
+            <p class="empty">從左側清單、散佈圖、熱力圖、右側鳥訊或社群回報點選一個鳥種，這裡會顯示它在熱點資料中的出現地點、近期 iNaturalist 紀錄與站內社群回報；點選地點排行則顯示該地鳥種清單。</p>
+          </div>
+          <div class="col-inat">
+            <h3>iNaturalist 近期鳥訊</h3>
+            <p class="caption" style="margin-top:4px;">本站每 6 小時同步一次；標「不在名錄」者表示該物種不在本站 100 種主檔內。</p>
+            <ul class="inatlist" id="inatList"></ul>
+          </div>
+          <div class="col-rep">
+            <h3>近期社群回報</h3>
+            <p class="caption" style="margin-top:4px;">本站使用者回報、經審核通過後公開於地圖的紀錄，依觀測時間新到舊；隨上方篩選同步過濾（月份以回報觀測時間計）。點鳥名查看該鳥種明細。</p>
+            <ul class="inatlist" id="reportList"></ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="地圖檢視">
+        <div class="panel-head"><h2>地圖檢視：三來源點位疊圖</h2><span class="hint">經緯度等距座標投影（三色圓點，非真實地圖圖磚）；隨上方篩選同步過濾，圖層可個別開關</span></div>
+        <div class="map-toggles" role="group" aria-label="地圖圖層開關">
+          <label class="chip"><input type="checkbox" id="layerSight" checked /><span class="sw" style="background:var(--accent)"></span>棲地熱點</label>
+          <label class="chip"><input type="checkbox" id="layerReps" checked /><span class="sw" style="background:var(--warn)"></span>社群回報</label>
+          <label class="chip"><input type="checkbox" id="layerInat" checked /><span class="sw" style="background:var(--res-winter)"></span>iNaturalist</label>
+        </div>
+        <div class="mapbox" id="mapBox"></div>
+        <div class="maplegend" id="mapLegend"></div>
+        <p class="caption" id="mapInfo">點選任一點位可查看來源與名稱，並開啟該鳥種的跨資料集明細。</p>
+      </section>
+
+      <section class="panel" aria-label="APA 結果敘述">
+        <div class="panel-head"><h2>APA 結果敘述（即時生成）</h2><span class="hint">依目前篩選條件自動改寫，可直接複製貼入報告</span></div>
+        <div class="grid2">
+          <div>
+            <div class="apa-text" id="apaText"></div>
+            <div style="margin-top:10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <button type="button" class="primary" id="copyApaBtn">複製 APA 敘述</button>
+              <span id="copyMsg" style="font-size:13px; color:var(--good); font-weight:700;"></span>
+            </div>
+            <p class="matchline" id="matchLine"></p>
+            <h3 style="margin:16px 0 8px;">新增檢定 APA 敘述（卡方／迴歸，即時生成）</h3>
+            <div class="apa-text" id="apaText2"></div>
+            <div style="margin-top:10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <button type="button" id="copyApa2Btn">複製新增檢定敘述</button>
+              <span id="copyMsg2" style="font-size:13px; color:var(--good); font-weight:700;"></span>
+            </div>
+          </div>
+          <div>
+            <h3 style="margin-bottom:8px;">JASP 全資料基準（預跑值，正式數字以 JASP 輸出為準）</h3>
+            <ul class="baseline">
+              <li><b>RQ1 出現月份數</b>：Kruskal–Wallis 檢定，<i>H</i>(3) = 36.66，<i>p</i> &lt; .001，ε² = .35；留鳥中位數 9 個月，顯著多於冬候鳥（5）、夏候鳥（5）與過境鳥（6）。</li>
+              <li><b>RQ1 觀測次數</b>：<i>H</i>(3) = 10.23，<i>p</i> = .017，ε² = .08；留鳥中位數 84.5 次最高、過境鳥 31 次最低。</li>
+              <li><b>RQ2 相關</b>：Spearman 等級相關 ρ(98) = .46，<i>p</i> &lt; .001，中等正相關。</li>
+              <li><b>RQ3 保育類</b>：Mann–Whitney <i>U</i> = 656.50，<i>p</i> = .888，rank-biserial <i>r</i> = .02，無顯著差異（保育類 <i>n</i> = 16，詮釋保守）。</li>
+              <li><b>RQ4 跨資料集卡方</b>（豐度合併二分後）：χ²(3, <i>N</i> = 237) = 6.39，<i>p</i> = .094，Cramér's <i>V</i> = .16，無顯著相關；原始 4×4 表最小期望次數僅 0.70 違反假設，故不採用。</li>
+              <li><b>進階迴歸</b>：log<sub>10</sub> 觀測次數模型 <i>R</i>² = .26；出現月份數係數 <i>b</i> = 0.063，<i>t</i> = 4.32，<i>p</i> &lt; .001；控制出現月份數後，居留型態差異不再顯著，效果主要經由停留時間呈現。</li>
+              <li><b>資料品質（EDA）</b>：觀測次數 Shapiro–Wilk <i>W</i> = .797，<i>p</i> &lt; .001，偏態係數 1.85，明顯右偏——支持全程採無母數檢定（見 EDA 資料品質面板，即時值應與此一致）。</li>
+            </ul>
+            <p class="caption">當篩選回到全資料（100 種、無任何篩選）時，左側即時計算值應與本欄逐項一致——這就是簡報中「JASP 與 Muse 交叉核對」的展示方式。</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="方法與限制">
+        <div class="panel-head"><h2>方法與限制（報告必寫）</h2></div>
+        <ul class="notes">
+          <li><b>方法選擇</b>：觀測次數中位數 52.5、最大值 355（戴勝），Shapiro–Wilk <i>W</i> = .797，<i>p</i> &lt; .001，明顯右偏且非常態，故全程採無母數檢定；本頁 ρ 以 t 近似、Kruskal–Wallis 與 Mann–Whitney U 皆含並列值（ties）校正，p 值以卡方／常態近似計算。</li>
+          <li><b>觀測次數 ≠ 族群量</b>：obsCount 是觀測紀錄量，受賞鳥努力量、物種可見度與關注度影響；1 月（1,479）與 12 月觀測總量最高、10 月（236）最低，冬季高峰同時混雜冬候鳥到來與賞鳥活動量，不能直接解讀為鳥類總量。</li>
+          <li><b>變項定義</b>：出現月份數（present_month_count）為「主要出現月份」數，非所有有紀錄的月份；熱點豐度為等級標示而非系統性調查計數。</li>
+          <li><b>資料品質</b>：熱點資料的 habitat_type 有 236／237 筆為空值，判定不可分析，僅作資料品質討論；iNaturalist 快照中有 4 筆物種不在 100 種名錄內、5 筆座標缺失（部分為敏感物種座標模糊化）。</li>
+          <li><b>小樣本</b>：保育類 16 種、外來種 3 種，組間推論保守；相關與組間差異不構成因果。</li>
+          <li><b>模型資料集的限制</b>：照片與語音訓練彙總為物種層級快照（非即時 API），僅能做物種層級分析；語音錄音每種上限 15 筆，存在天花板截斷效應、壓縮物種間變異，涉及語音筆數的相關檢定力受限，未顯著結果應保守解讀；照片訓練量含遷移學習擴充影像（65 種、7,543 張），與金門在地影像在明細中分開呈現。</li>
+        </ul>
+      </section>
+
+      <footer>
+        資料來源：<a href="https://kinmen-birds.pages.dev" target="_blank" rel="noopener">金門鳥類生態互動地圖</a>正式 API（鳥種主檔／棲地熱點／ iNaturalist 同步鳥訊／站內社群回報／金門天氣）；備援快照擷取於 2026-12-17 01:32（社群回報 01:42、天氣 01:30，Asia/Taipei），內容與擷取當下正式 API 及 JASP 分析用 CSV 一致。辨識模型資料（照片 v2 物種彙總／語音 Xeno-canto 彙總與 BirdNET benchmark）為研究者模型訓練彙總快照，建置時內嵌、非即時 API。統計量皆於瀏覽器端即時計算，未經伺服器處理。
+      </footer>
+    </div>
+
+    <script src="data.js"></script>
+    <script src="app-1.js"></script>
+    <script src="app-2.js"></script>
+      <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("sw.js").catch(() => {});
+        });
+      }
+    </script>
+  </body>
+</html>
