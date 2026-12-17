@@ -281,7 +281,7 @@
     <div class="wrap">
       <header>
         <h1>金門鳥類資料科學互動儀表板</h1>
-        <p class="lede">串接十一個資料集——<b>鳥種主檔（100 種）</b>、<b>棲地熱點紀錄（237 筆）</b>、<b>iNaturalist 近期鳥訊</b>、<b>站內社群回報（已審核通過）</b>、<b>金門即時天氣（CWA）</b>， <b>照片辨識模型訓練資料</b>與<b>語音辨識模型訓練資料</b>兩個模型彙總資料集（訓練彙總快照），以及外部開放資料 <b>GBIF 全球出現紀錄</b>、<b>TBIA 臺灣生物多樣性資訊聯盟</b>與 <b>Open-Meteo 海洋／潮汐</b>，以及<b>聯合國 SDG API（指標 15.5.1 紅皮書指數）</b>——調整任何篩選或參數，下方統計量、檢定結果、圖表、地圖點位、今日推薦、社群回報列表、模型資料統計、外部資料對照、SDG 對應與 APA 結果敘述都會<b>即時重算</b>。統計方法因觀測次數明顯右偏而採無母數檢定（Spearman、Kruskal–Wallis、Mann–Whitney U），與 JASP 正式分析使用同一套方法互相核對。</p>
+        <p class="lede">串接十一個資料集——<b>鳥種主檔（100 種）</b>、<b>棲地熱點紀錄（237 筆）</b>、<b>iNaturalist 近期鳥訊</b>、<b>站內社群回報（已審核通過）</b>、<b>金門即時天氣（CWA）</b>， <b>照片辨識模型訓練資料</b>與<b>語音辨識模型訓練資料</b>兩個模型彙總資料集（訓練彙總快照），以及外部開放資料 <b>GBIF 全球出現紀錄</b>、<b>TBIA 臺灣生物多樣性資訊聯盟</b>與 <b>Open-Meteo 海洋／潮汐</b>，以及<b>聯合國 SDG API（指標 15.5.1 紅皮書指數）</b>——調整任何篩選或參數，下方統計量、檢定結果、圖表、地圖點位、今日推薦、社群回報列表、模型資料統計、外部資料對照、SDG 對應與 APA 結果敘述都會<b>即時重算</b>。統計方法因觀測次數明顯右偏而採無母數檢定（Spearman、Kruskal–Wallis、Mann–Whitney U），與 JASP 正式分析使用同一套方法互相核對。本專題結合 <b>USR 大學社會責任</b>與 <b>SDGs</b>，以金門為場域回應保育熱點優先序、永續賞鳥分流與生態教育三個在地問題；原網站為圖鑑與科普入口，本頁為資料分析與決策支援。</p>
         <div class="statusbar" role="status">
           <span class="pill live" id="srcPill"><span class="dot"></span><span id="srcPillText">資料載入中…</span></span>
           <span class="meta" id="srcMeta">正在連線正式 API…</span>
@@ -520,6 +520,34 @@
           <button type="button" id="copyApaSdgBtn">複製 SDG 對應敘述</button>
           <span id="copyMsgSdg" style="font-size:13px; color:var(--good); font-weight:700;"></span>
         </div>
+      </section>
+
+
+      <section class="panel" aria-label="USR 大學社會責任：在地問題與行動">
+        <div class="panel-head"><h2>USR 大學社會責任：在地問題與行動</h2><span class="hint">金門在地場域｜SDG 15／14／8.9／4</span></div>
+        <p class="caption" style="margin-top:0;">本專題結合大學社會責任（USR），以金門為實踐場域。原網站「金門鳥類生態互動地圖」定位為圖鑑與科普入口（一般民眾、遊客），本儀表板定位為資料分析與決策支援（教師、研究者、保育團體、地方政府），兩者構成完整的生態數位平台。以下三個在地問題皆以本頁資料與功能直接回應，不做超出資料證據的宣稱。</p>
+        <div class="grid3" style="margin-top:12px;">
+          <div class="test" style="border-top:6px solid #56C02B;">
+            <div class="k">在地問題一：保育熱點優先序不明</div>
+            <div class="s" style="margin-top:4px;">金門 39 處棲地熱點的物種豐富度與保育類分布缺乏公開、可比較的量化依據，保育資源投入難以排序。</div>
+            <div class="v" style="font-size:15px; margin-top:8px;">本頁回應：熱點豐富度排行＋地圖點位＋RQ4 檢定</div>
+            <div class="s">烈嶼陵水湖、慈湖、金門植物園等高豐富度熱點可優先列入監測與棲地維護；敏感物種座標已模糊化，避免干擾。</div>
+          </div>
+          <div class="test" style="border-top:6px solid #A21942;">
+            <div class="k">在地問題二：賞鳥活動集中與干擾</div>
+            <div class="s" style="margin-top:4px;">賞鳥人潮集中於少數熱門地點與冬季，繁殖季接近巢區可能干擾留鳥；遊客也缺乏依月份分流的資訊。</div>
+            <div class="v" style="font-size:15px; margin-top:8px;">本頁回應：今日推薦賞鳥（月份×豐富度×近期紀錄×天氣×潮汐）</div>
+            <div class="s">依月份推薦地點分散人潮，繁殖季（約 3–7 月）提示保持距離，對應 SDG 8.9 永續觀光與 SDG 15。</div>
+          </div>
+          <div class="test" style="border-top:6px solid #C5192D;">
+            <div class="k">在地問題三：生態教育與公民參與門檻</div>
+            <div class="s" style="margin-top:4px;">在地居民與學生辨識鳥種、參與監測的門檻高，觀測紀錄也分散在不同平台難以彙整。</div>
+            <div class="v" style="font-size:15px; margin-top:8px;">本頁回應：AI 照片／語音辨識＋社群回報＋開放資料串接</div>
+            <div class="s">融合辨識準確率 .8524 降低辨識門檻；社群回報與 iNaturalist、GBIF、TBIA 串接讓在地觀測進入全球資料庫，對應 SDG 4.7 與 17.18。</div>
+          </div>
+        </div>
+        <p class="caption">USR 成效的量測方式（建議寫入報告）：平台使用量（回報筆數、辨識次數）、監測覆蓋（熱點與物種紀錄成長）、教育參與（課程／活動人次）與保育決策引用次數；本頁的社群回報與跨來源紀錄量可作為前兩項的基線。成效屬過程指標，不等同於族群量改善，因果宣稱需長期監測設計支持。</p>
+        <p style="margin-top:8px;"><a href="https://kinmen-birds.pages.dev/" target="_blank" rel="noopener">前往原網站「金門鳥類生態互動地圖」（圖鑑與科普入口）</a></p>
       </section>
 
       <section class="panel" aria-label="跨資料集檢視">

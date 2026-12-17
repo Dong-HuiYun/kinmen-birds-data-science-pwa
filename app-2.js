@@ -307,7 +307,8 @@
         });
         cands.sort(function (a, b) { return b.score - a.score || b.richness - a.richness; });
         meta.textContent = "基準月份：" + month + " 月" + (state.month > 0 ? "（依月份滑桿）" : "（目前月份）") + (WX ? (WX.live ? "｜天氣：即時" : "｜天氣：快照") : "");
-        el.innerHTML = (wxNotes.length ? '<p class="caption" style="color:var(--warn); font-weight:700; margin-top:8px;">' + wxNotes.join("；") + "。</p>" : "") +
+        var breedNote = (month >= 3 && month <= 7) ? '<p class="caption" style="color:var(--warn); font-weight:700; margin-top:8px;">' + month + ' 月為多數留鳥繁殖季（約 3–7 月），賞鳥請保持距離、不接近巢區與幼鳥，不使用回放誘鳥（SDG 8.9 永續觀光）。</p>' : "";
+        el.innerHTML = breedNote + (wxNotes.length ? '<p class="caption" style="color:var(--warn); font-weight:700; margin-top:8px;">' + wxNotes.join("；") + "。</p>" : "") +
           cands.slice(0, 3).map(function (c, i) {
             var species = c.slugs.map(function (sl) { return birdMap[sl]; }).filter(Boolean).sort(function (a, b) { return b.obs - a.obs; }).slice(0, 6);
             var reason = "物種豐富度 " + c.richness + " 種、" + month + " 月觀測量合計 " + fmtNum(c.act) + " 次" +
@@ -918,7 +919,10 @@
             "互動儀表板與 AI 辨識為環境教育工具；對應 RQ5。"),
           sdgCard("#19486A", "SDG 17 夥伴關係", "17.18 提升資料能力與開放資料",
             "串接 11 個資料集（本站 API＋GBIF＋TBIA＋iNaturalist＋聯合國 SDG）",
-            "跨來源對照（RQ6）檢驗開放資料一致性；筆數重疊不可相加。")
+            "跨來源對照（RQ6）檢驗開放資料一致性；筆數重疊不可相加。"),
+          sdgCard("#A21942", "SDG 8.9 永續觀光（USR）", "8.9 推廣永續觀光，創造在地就業與文化／生態價值",
+            "今日推薦賞鳥：依月份分流＋繁殖季保持距離提示",
+            "分散賞鳥人潮、降低繁殖季干擾，連結金門生態旅遊與保育。")
         ].join("");
         renderSdgRli();
         var w = SDG.world[SDG.world.length - 1], e = SDG.eastAsia[SDG.eastAsia.length - 1];

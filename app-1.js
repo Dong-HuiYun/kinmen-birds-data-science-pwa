@@ -691,6 +691,7 @@
         var maxMc = Math.max.apply(null, b.mc.concat([1]));
         var s = "<h3>" + esc(b.zh) + "</h3>";
         s += '<p class="sci">' + esc(b.en) + "｜" + esc(b.sci) + "｜" + esc(b.fam) + "</p>";
+        s += '<p style="margin-top:6px;"><a href="https://kinmen-birds.pages.dev/" target="_blank" rel="noopener">在原網站查看「' + esc(b.zh) + '」圖鑑與 3D 模型</a></p>';
         s += '<p style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;"><span class="tag ' + b.res + '">' + RES_ZH[b.res] + "</span>" +
           (b.ps === "protected" ? '<span class="tag prot">' + PL_ZH[b.pl] + "</span>" : "") +
           (b.alien ? '<span class="tag alien">外來種</span>' : "") +
