@@ -14,9 +14,10 @@ https://dong-huiyun.github.io/kinmen-birds-data-science-pwa/
 
 ## 版本管理
 
-- `index.html`：儀表板本體（由 Muse space 匯出後加上 PWA 標籤與 service worker 註冊）
+- `index.html`：儀表板外殼（由 Muse space 匯出後加上 PWA 標籤與 service worker 註冊）
+- `data.js`：內建快照資料；`app-1.js`／`app-2.js`：統計、渲染、APA、地圖與啟動邏輯
 - `manifest.webmanifest`、`sw.js`、`icon.svg`、`icon-maskable.svg`：PWA 封裝
-- 推送到 `main` 後，GitHub Actions 會自動部署到 GitHub Pages，固定連結不變
+- GitHub Pages 設定為 Deploy from a branch（`main`／root），推送到 `main` 後自動更新，固定連結不變
 
 ## 資料來源
 
