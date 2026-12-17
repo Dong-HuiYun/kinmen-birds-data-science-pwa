@@ -1,0 +1,672 @@
+/* ================= APA 即時生成 ================= */
+      function activeFilterText(list, excluded) {
+        var parts = [];
+        var resOn = RES_ORDER.filter(function (r) { return state.res[r]; });
+        parts.push(resOn.length === 4 ? "居留型態不限" : "居留型態：" + resOn.map(function (r) { return RES_ZH[r]; }).join("、"));
+        if (state.prot !== "all") parts.push("保育狀態：" + document.getElementById("protSel").selectedOptions[0].textContent);
+        if (state.month > 0) parts.push("主要出現於 " + state.month + " 月");
+        if (state.minObs > 0) parts.push("觀測次數 ≥ " + state.minObs);
+        if (state.loc !== "all") parts.push("地點：" + state.loc);
+        if (state.log) parts.push("圖表採 log 尺度（不影響無母數檢定）");
+        if (state.outliers) parts.push("已排除異常值" + (excluded ? "（" + excluded + " 種）" : ""));
+        return parts.join("；");
+      }
+      function renderAPA(list, st, excluded) {
+        var el = document.getElementById("apaText");
+        var plain = [];
+        function sent(html, text) { plain.push(text); return html; }
+        var out = [];
+        out.push("在目前篩選條件下（" + esc(activeFilterText(list, excluded)) + "），共納入 " + list.length + " 種鳥。");
+        plain.push("在目前篩選條件下（" + activeFilterText(list, excluded) + "），共納入 " + list.length + " 種鳥。");
+        if (st.kwMon) {
+          var meds = RES_ORDER.filter(function (r) { return state.res[r]; }).map(function (r) {
+            var d = describe(list.filter(function (b) { return b.res === r; }).map(function (b) { return b.pmc; }));
+            return d ? RES_ZH[r] + " Mdn = " + d.med : null;
+          }).filter(Boolean).join("、");
+          var sig = st.kwMon.p < 0.05;
+          out.push(sent("Kruskal–Wallis 檢定顯示，不同居留型態鳥種的主要出現月份數" + (sig ? "有" : "未達") + "顯著差異，<i>H</i>(" + st.kwMon.df + ") = " + fmt2(st.kwMon.H) + "，" + fmtP(st.kwMon.p) + "，ε² = " + fmtRho(st.kwMon.eps2) + "（" + esc(meds) + "）。",
+            "Kruskal–Wallis 檢定顯示，不同居留型態鳥種的主要出現月份數" + (sig ? "有" : "未達") + "顯著差異，H(" + st.kwMon.df + ") = " + fmt2(st.kwMon.H) + "，" + fmtPText(st.kwMon.p) + "，ε² = " + fmtRho(st.kwMon.eps2) + "（" + meds + "）。"));
+        } else out.push("Kruskal–Wallis 檢定（出現月份數）：目前篩選下樣本不足，無法計算。");
+        if (st.kwObs) {
+          var sig2 = st.kwObs.p < 0.05;
+          out.push(sent("觀測次數在不同居留型態間" + (sig2 ? "有" : "未達") + "顯著差異，<i>H</i>(" + st.kwObs.df + ") = " + fmt2(st.kwObs.H) + "，" + fmtP(st.kwObs.p) + "，ε² = " + fmtRho(st.kwObs.eps2) + "。",
+            "觀測次數在不同居留型態間" + (sig2 ? "有" : "未達") + "顯著差異，H(" + st.kwObs.df + ") = " + fmt2(st.kwObs.H) + "，" + fmtPText(st.kwObs.p) + "，ε² = " + fmtRho(st.kwObs.eps2) + "。"));
+        }
+        if (st.sp) {
+          var sig3 = st.sp.p < 0.05, dir = st.sp.rho >= 0 ? "正" : "負";
+          var mag = Math.abs(st.sp.rho) >= 0.5 ? "強" : (Math.abs(st.sp.rho) >= 0.3 ? "中等" : "弱");
+          out.push(sent("Spearman 等級相關顯示，出現月份數與觀測次數呈" + (sig3 ? "顯著" : "未達顯著的") + mag + dir + "相關，ρ(" + (st.sp.n - 2) + ") = " + fmtRho(st.sp.rho) + "，" + fmtP(st.sp.p) + "。",
+            "Spearman 等級相關顯示，出現月份數與觀測次數呈" + (sig3 ? "顯著" : "未達顯著的") + mag + dir + "相關，ρ(" + (st.sp.n - 2) + ") = " + fmtRho(st.sp.rho) + "，" + fmtPText(st.sp.p) + "。"));
+        } else out.push("Spearman 相關：目前篩選下樣本不足，無法計算。");
+        if (st.mwDetail) {
+          var sig4 = st.mwDetail.mw.p < 0.05;
+          out.push(sent("Mann–Whitney <i>U</i> 檢定顯示，保育類（<i>n</i> = " + st.mwDetail.mw.n1 + "，<i>Mdn</i> = " + st.mwDetail.protD.med + "）與非保育類（<i>n</i> = " + st.mwDetail.mw.n2 + "，<i>Mdn</i> = " + st.mwDetail.unprotD.med + "）的觀測次數" + (sig4 ? "有" : "無") + "顯著差異，<i>U</i> = " + fmt2(st.mwDetail.mw.U) + "，" + fmtP(st.mwDetail.mw.p) + "，rank-biserial <i>r</i> = " + fmtRho(st.mwDetail.mw.rbc) + "。",
+            "Mann–Whitney U 檢定顯示，保育類（n = " + st.mwDetail.mw.n1 + "，Mdn = " + st.mwDetail.protD.med + "）與非保育類（n = " + st.mwDetail.mw.n2 + "，Mdn = " + st.mwDetail.unprotD.med + "）的觀測次數" + (sig4 ? "有" : "無") + "顯著差異，U = " + fmt2(st.mwDetail.mw.U) + "，" + fmtPText(st.mwDetail.mw.p) + "，rank-biserial r = " + fmtRho(st.mwDetail.mw.rbc) + "。"));
+        } else out.push("Mann–Whitney U 檢定：目前篩選下保育類或非保育類樣本不足，無法計算。");
+        el.innerHTML = out.join(" ");
+        el.setAttribute("data-plain", plain.join(" "));
+        /* 與 JASP 基準核對（僅全資料時） */
+        var ml = document.getElementById("matchLine");
+        var isFull = list.length === 100 && !state.outliers && state.month === 0 && state.minObs === 0 && state.loc === "all" && state.prot === "all" && RES_ORDER.every(function (r) { return state.res[r]; });
+        if (isFull && st.kwMon && st.sp && st.mwDetail) {
+          var ok = fmt2(st.kwMon.H) === "36.66" && fmtRho(st.sp.rho) === ".46" && fmt2(st.mwDetail.mw.U) === "656.50";
+          ml.className = "matchline " + (ok ? "ok" : "diff");
+          ml.textContent = ok ? "✓ 核對狀態：目前為全資料，即時計算的 H、ρ、U 與右側 JASP 基準逐項一致。" : "目前為全資料，但即時值與基準有小數差異（可能因 API 資料已更新）——報告請以 JASP 對同一份 CSV 的輸出為準。";
+        } else {
+          ml.className = "matchline diff";
+          ml.textContent = "目前不是全資料，左側為篩選後即時值；將篩選重設為全資料即可與 JASP 基準逐項核對。";
+        }
+      }
+
+      /* ================= 天氣（第五資料集） ================= */
+      var WX = null; // {data, live}
+      var META_BASE = "";
+      function updateMeta() {
+        var el = document.getElementById("srcMeta");
+        if (!el || !META_BASE) return;
+        el.textContent = META_BASE + (WX ? (WX.live ? "｜天氣：即時 API（CWA 金門站）" : "｜天氣：快照備援（2026-12-17 01:30）") : "｜天氣：載入中");
+      }
+      function loadWeather() {
+        fetchJSON(API_BASE + "/weather").then(function (v) {
+          if (!v || typeof v.tempC !== "number") throw new Error("format");
+          WX = { data: v, live: true };
+          renderWeather(); updateMeta();
+          if (DATA) renderAll();
+        }).catch(function () {
+          WX = { data: FALLBACK.weather, live: false };
+          renderWeather(); updateMeta();
+          if (DATA) renderAll();
+        });
+      }
+      function renderWeather() {
+        var el = document.getElementById("wxCard"), src = document.getElementById("wxSrc");
+        if (!el) return;
+        if (!WX) { el.innerHTML = '<p class="empty">天氣載入中…</p>'; return; }
+        var w = WX.data;
+        src.textContent = WX.live ? "即時 API（CWA 金門站）" : "快照備援（擷取於 2026-12-17 01:30）";
+        var obsText = w.observedAt ? String(w.observedAt).replace("T", " ").slice(0, 16) : "—";
+        el.innerHTML =
+          '<div class="wx-main"><span class="wx-temp">' + w.tempC + '°C</span><span class="wx-cond">' + esc(w.weather) + '</span><span class="caption" style="margin:0;">' + esc(w.stationName || "金門站") + "｜觀測時間 " + esc(obsText) + "</span></div>" +
+          '<div class="wx-grid">' +
+          '<div><div class="k">濕度</div><div class="v">' + w.humidity + '%</div></div>' +
+          '<div><div class="k">風速</div><div class="v">' + w.windSpeedMs + ' m/s</div></div>' +
+          '<div><div class="k">降雨</div><div class="v">' + w.rainMm + ' mm</div></div>' +
+          '<div><div class="k">日出</div><div class="v">' + esc(w.sunrise || "—") + '</div></div>' +
+          '<div><div class="k">日落</div><div class="v">' + esc(w.sunset || "—") + '</div></div></div>' +
+          (w.tip ? '<p class="wx-tip">' + esc(w.tip) + "</p>" : "") +
+          '<p class="caption">資料來源：中央氣象署（CWA）金門站，經本站 API 轉供；上方建議為本站依天候與日夜時段產生的賞鳥提示。</p>';
+      }
+
+      /* ================= 進階檢定卡（卡方／迴歸） ================= */
+      function renderTests2(st) {
+        var el = document.getElementById("testCards2");
+        if (!el) return;
+        var cards = [];
+        if (st.chi) {
+          var c = st.chi;
+          cards.push({ k: "卡方檢定：居留型態 × 豐度二分（熱點紀錄層級）", v: "χ²(" + c.df + ", <i>N</i> = " + c.N + ") = " + fmt2(c.chi), s: fmtP(c.p) + "，Cramér's <i>V</i> = " + fmtRho(c.V) + "｜最小期望次數 = " + c.minE.toFixed(2) + (c.minE < 5 ? ' <span class="sig" style="color:var(--warn);">（&lt; 5，假設不成立，見上方警告）</span>' : "") + "｜" + sigHTML(c.p) });
+        } else cards.push({ k: "卡方檢定：居留型態 × 豐度二分（熱點紀錄層級）", v: '<span class="na">無法計算</span>', s: "目前篩選下熱點紀錄不足或類別無變異" });
+        if (st.reg) {
+          var r = st.reg;
+          cards.push({ k: "線性迴歸：log<sub>10</sub> 觀測次數 ~ 出現月份數 + 居留型態", v: "<i>R</i>² = " + fmtRho(r.R2), s: "月份係數 <i>b</i> = " + r.b.toFixed(3) + "，<i>t</i>(" + r.df + ") = " + fmt2(r.t) + "，" + fmtP(r.p) + "｜每多出現 1 個月，預測觀測次數約 ×" + Math.pow(10, r.b).toFixed(2) + "｜" + sigHTML(r.p) });
+        } else cards.push({ k: "線性迴歸：log<sub>10</sub> 觀測次數 ~ 出現月份數 + 居留型態", v: '<span class="na">無法計算</span>', s: "樣本不足（需 n ≥ 12）或預測變項無變異" });
+        el.innerHTML = cards.map(function (cd) {
+          return '<div class="test"><div class="k">' + cd.k + '</div><div class="v">' + cd.v + '</div><div class="s">' + cd.s + "</div></div>";
+        }).join("");
+      }
+
+      /* ================= 假設檢查與小樣本警告 ================= */
+      function renderWarnings(list, st) {
+        var el = document.getElementById("warnBanner");
+        if (!el) return;
+        var msgs = [];
+        if (!list.length) {
+          msgs.push("目前篩選下沒有任何鳥種，統計與圖表無從計算；請放寬篩選條件。");
+        } else {
+          if (list.length < 10) msgs.push("目前樣本數僅 <b>n = " + list.length + "</b>（&lt; 10），所有檢定功效都很低，p 值與效果量波動大，結果僅供探索、不可作結論。");
+          var present = 0;
+          RES_ORDER.filter(function (r) { return state.res[r]; }).forEach(function (r) {
+            var g = list.filter(function (b) { return b.res === r; }).length;
+            if (g > 0) {
+              present++;
+              if (g < 5) msgs.push(RES_ZH[r] + "組僅 " + g + " 種（&lt; 5），Kruskal–Wallis 對該組的比較不可靠，解讀時應避免單獨引用該組結果。");
+            }
+          });
+          if (present === 1) msgs.push("目前只剩單一居留型態組，Kruskal–Wallis 檢定無法計算，組間差異無從比較。");
+          var protN = list.filter(function (b) { return b.ps === "protected"; }).length;
+          if (protN > 0 && protN < 5) msgs.push("保育類僅 " + protN + " 種，Mann–Whitney U 檢定功效不足，結果請保守詮釋。");
+          if (st.chi && st.chi.minE < 5) msgs.push("卡方檢定最小期望次數為 " + st.chi.minE.toFixed(2) + "（&lt; 5），違反卡方近似假設：建議合併類別（例如居留型態合併為留鳥／非留鳥）或改用 Fisher 精確檢定，本頁卡方數值僅供參考。");
+        }
+        if (!msgs.length) { el.hidden = true; el.innerHTML = ""; return; }
+        el.hidden = false;
+        el.innerHTML = "<b>假設檢查與小樣本警告</b><ul>" + msgs.map(function (m) { return "<li>" + m + "</li>"; }).join("") + "</ul>";
+      }
+
+      /* ================= EDA 資料品質面板 ================= */
+      function renderEDA(list, st) {
+        var tb = document.getElementById("edaTable");
+        if (!tb) return;
+        var bObs = 0, bPmc = 0, bRes = 0;
+        DATA.birds.forEach(function (b) { if (b.obs == null) bObs++; if (b.pmc == null) bPmc++; if (!b.res) bRes++; });
+        var habMiss = DATA.sightings.filter(function (s) { return !s.hab; }).length;
+        var sCoord = DATA.sightings.filter(function (s) { return s.lat == null || s.lng == null; }).length;
+        var iCoord = DATA.inat.filter(function (o) { return o.lat == null || o.lng == null; }).length;
+        var iNoSlug = DATA.inat.filter(function (o) { return !o.slug || !birdBySlug(o.slug); }).length;
+        var rNote = (DATA.reports || []).filter(function (r) { return !r.notes; }).length;
+        var rCoord = (DATA.reports || []).filter(function (r) { return r.lat == null || r.lng == null; }).length;
+        var rows = [
+          ["鳥種主檔", DATA.birds.length + " 列", "obs_count 缺失 " + bObs + " 筆｜出現月份數缺失 " + bPmc + " 筆｜居留型態缺失 " + bRes + " 筆"],
+          ["棲地熱點紀錄", DATA.sightings.length + " 列", "habitat_type 缺失 " + habMiss + "／" + DATA.sightings.length + " 筆（" + (habMiss / DATA.sightings.length * 100).toFixed(1) + "%）——幾乎全空，判定不可分析，僅作資料品質討論｜座標缺失 " + sCoord + " 筆"],
+          ["iNaturalist 鳥訊", DATA.inat.length + " 列", "座標缺失 " + iCoord + " 筆（部分為敏感物種座標模糊化）｜未對應主檔 " + iNoSlug + " 筆"],
+          ["社群回報", (DATA.reports || []).length + " 列", "備註空白 " + rNote + " 筆｜座標缺失 " + rCoord + " 筆"],
+          ["金門天氣", "1 站", WX ? (WX.live ? "即時觀測（CWA 金門站），欄位無缺失" : "快照備援（2026-12-17 01:30），欄位無缺失") : "載入中"],
+          ["照片辨識模型訓練資料", "100 列", "訓練彙總快照（非即時 API）｜以學名串接主檔 100／100 種｜每種皆有影像、無缺失｜總影像 19,397 張，類別不平衡比 5.5 倍"],
+          ["語音辨識模型訓練資料", "100 列", "訓練彙總快照（非即時 API）｜以學名串接主檔 100／100 種｜4 種零錄音（鵲鴝、小桑鳲、棕背伯勞、大陸畫眉）｜黑面琵鷺 1 筆、白臉鴴 2 筆未達建模門檻｜每種上限 15 筆（截斷）"]
+        ];
+        tb.innerHTML = rows.map(function (r) {
+          return '<tr><td class="nm">' + r[0] + '</td><td class="num">' + r[1] + "</td><td>" + r[2] + "</td></tr>";
+        }).join("");
+        renderHist(list);
+        var normEl = document.getElementById("edaNorm");
+        var swTxt = st.sw ? "Shapiro–Wilk <i>W</i> = " + st.sw.W.toFixed(3).replace(/^0/, "") + "，" + fmtP(st.sw.p) : "Shapiro–Wilk：樣本不足（n &lt; 3）無法計算";
+        var skewTxt = st.skew != null ? "偏態係數 = " + st.skew.toFixed(2) + (st.skew > 1 ? "（高度右偏）" : st.skew > 0.5 ? "（中度右偏）" : st.skew < -1 ? "（高度左偏）" : "") : "偏態係數無法計算";
+        var verdict = st.sw ? (st.sw.p < 0.05 ? "顯著偏離常態分布" : "未達顯著偏離常態") : "";
+        normEl.innerHTML = '<p style="font-size:14px; line-height:1.75;">目前篩選（n = ' + list.length + "）觀測次數：" + swTxt + "；" + skewTxt + (verdict ? "，" + verdict : "") + "。<b>方法詮釋</b>：觀測次數分布右偏且非常態，故本頁全程採無母數檢定（Spearman、Kruskal–Wallis、Mann–Whitney U），迴歸分析則先以 log<sub>10</sub> 轉換觀測次數後再進行。</p>";
+        var outEl = document.getElementById("outlierList");
+        if (list.length >= 8) {
+          var d = describe(list.map(function (b) { return b.obs; }));
+          var lo = d.q1 - 1.5 * d.iqr, hi = d.q3 + 1.5 * d.iqr;
+          var outs = list.filter(function (b) { return b.obs < lo || b.obs > hi; }).slice().sort(function (a, b) { return b.obs - a.obs; });
+          outEl.innerHTML = outs.length
+            ? '<p style="font-size:14px; line-height:1.75;">上界 ' + fmtVal(hi) + " 次，共 " + outs.length + " 種：" + outs.map(function (b) { return esc(b.zh) + "（" + b.obs + " 次）"; }).join("、") + "。可用上方「排除異常值」開關檢驗結論是否受其影響（敏感度分析）。</p>"
+            : '<p style="font-size:14px;">目前篩選下無 Tukey 異常值。</p>';
+        } else outEl.innerHTML = '<p style="font-size:14px;">樣本不足（n &lt; 8），暫不判定異常值。</p>';
+      }
+      function renderHist(list) {
+        var el = document.getElementById("histChart");
+        if (!el) return;
+        var cap = document.getElementById("histCaption");
+        if (!list.length) { el.innerHTML = '<p class="empty">目前篩選下沒有資料。</p>'; cap.textContent = ""; return; }
+        var vals = list.map(function (b) { return b.obs; });
+        var maxV = Math.max.apply(null, vals);
+        var nb = 12, step = maxV / nb, counts = [], i;
+        for (i = 0; i < nb; i++) counts.push(0);
+        vals.forEach(function (v) { counts[Math.min(nb - 1, Math.floor(v / step))]++; });
+        var maxC = Math.max.apply(null, counts);
+        var W = 520, H = 190, L = 34, R = 8, T = 16, B = 28, iw = W - L - R, ih = H - T - B, bw = iw / nb;
+        var s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="觀測次數直方圖">';
+        counts.forEach(function (cn, ci) {
+          var bh = maxC ? cn / maxC * ih : 0;
+          s += '<rect x="' + (L + bw * ci + 1.5) + '" y="' + (T + ih - bh) + '" width="' + (bw - 3) + '" height="' + bh + '" fill="var(--accent)" fill-opacity="0.75" rx="2"><title>' + Math.round(step * ci) + "–" + Math.round(step * (ci + 1)) + " 次：" + cn + " 種</title></rect>";
+          if (cn > 0) s += '<text x="' + (L + bw * ci + bw / 2) + '" y="' + (T + ih - bh - 3) + '" text-anchor="middle" font-size="10.5" fill="var(--muted)">' + cn + "</text>";
+        });
+        s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + (T + ih) + '" y2="' + (T + ih) + '" stroke="var(--line)"/>';
+        for (var t = 0; t <= nb; t += 3) s += '<text x="' + (L + bw * t) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="10.5" fill="var(--muted)">' + Math.round(step * t) + "</text>";
+        s += '<text x="' + L + '" y="10" font-size="11" fill="var(--muted)">鳥種數（縱軸）／觀測次數（橫軸）</text></svg>';
+        el.innerHTML = s;
+        var topBird = list.slice().sort(function (a, b) { return b.obs - a.obs; })[0];
+        cap.textContent = "每格寬約 " + Math.round(step) + " 次。分布集中在低觀測區間、右尾拉長（最高為" + topBird.zh + " " + topBird.obs + " 次），是典型的右偏分布。";
+      }
+
+      /* ================= 地圖檢視（三色圓點座標投影：熱點綠／回報橘／iNaturalist 藍） ================= */
+      var mapLayerVis = { sight: true, reps: true, inat: true };
+      function mapPoints(list) {
+        var slugSet = {}; list.forEach(function (b) { slugSet[b.slug] = true; });
+        var sight = DATA.sightings.filter(function (sg) { return slugSet[sg.slug] && sg.lat != null && sg.lng != null; });
+        var reps = filteredReports().filter(function (r) { return r.lat != null && r.lng != null; });
+        var inatWithCoord = DATA.inat.filter(function (o) { return o.lat != null && o.lng != null; });
+        var inat = inatWithCoord.filter(function (o) { return !o.slug || slugSet[o.slug] || !birdBySlug(o.slug); });
+        return { sight: sight, reps: reps, inat: inat, inatMiss: DATA.inat.length - inatWithCoord.length };
+      }
+      function renderMapLegend(p) {
+        document.getElementById("mapLegend").innerHTML =
+          '<span><span class="dotp" style="background:var(--accent)"></span>棲地熱點 ' + p.sight.length + " 筆" + (mapLayerVis.sight ? "" : "（已隱藏）") + "</span>" +
+          '<span><span class="dotp" style="background:var(--warn)"></span>社群回報 ' + p.reps.length + " 筆" + (mapLayerVis.reps ? "" : "（已隱藏）") + "</span>" +
+          '<span><span class="dotp" style="background:var(--res-winter)"></span>iNaturalist ' + p.inat.length + " 筆" + (mapLayerVis.inat ? "" : "（已隱藏）") + "</span>" +
+          '<span style="color:var(--muted);">iNaturalist 另有 ' + p.inatMiss + " 筆缺座標未顯示；熱點點位經微幅偏移避免完全重疊</span>";
+      }
+      function renderMapDots(list, p) {
+        var box = document.getElementById("mapBox");
+        var W = 560, H = 380, L2 = 46, R = 12, T = 12, B = 28, iw = W - L2 - R, ih = H - T - B;
+        var lng0 = 118.19, lng1 = 118.50, lat0 = 24.35, lat1 = 24.57;
+        function X(lng) { return L2 + (lng - lng0) / (lng1 - lng0) * iw; }
+        function Y(lat) { return T + ih - (lat - lat0) / (lat1 - lat0) * ih; }
+        var s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="金門三來源點位地圖（座標投影）">';
+        s += '<rect x="' + L2 + '" y="' + T + '" width="' + iw + '" height="' + ih + '" fill="var(--surface2)" rx="8"/>';
+        var gi, gv;
+        for (gi = 0; gi <= 6; gi++) { gv = 118.20 + gi * 0.05; s += '<line x1="' + X(gv) + '" x2="' + X(gv) + '" y1="' + T + '" y2="' + (T + ih) + '" stroke="var(--line)" stroke-width="0.7"/><text x="' + X(gv) + '" y="' + (H - 10) + '" text-anchor="middle" font-size="10" fill="var(--muted)">' + gv.toFixed(2) + "°E</text>"; }
+        for (gi = 0; gi <= 3; gi++) { gv = 24.40 + gi * 0.05; s += '<line x1="' + L2 + '" x2="' + (L2 + iw) + '" y1="' + Y(gv) + '" y2="' + Y(gv) + '" stroke="var(--line)" stroke-width="0.7"/><text x="' + (L2 - 5) + '" y="' + (Y(gv) + 3) + '" text-anchor="end" font-size="10" fill="var(--muted)">' + gv.toFixed(2) + "°N</text>"; }
+        if (mapLayerVis.sight) p.sight.forEach(function (pt, i) {
+          var jx = ((i * 29) % 9 - 4) * 0.0011, jy = ((i * 17) % 9 - 4) * 0.0009;
+          s += '<circle class="pt" data-slug="' + esc(pt.slug) + '" data-info="' + esc(pt.loc + "｜" + pt.zh + "（棲地熱點紀錄）") + '" cx="' + X(pt.lng + jx).toFixed(1) + '" cy="' + Y(pt.lat + jy).toFixed(1) + '" r="3.6" fill="var(--accent)" fill-opacity="0.5"><title>' + esc(pt.loc) + "｜" + esc(pt.zh) + "（棲地熱點紀錄）</title></circle>";
+        });
+        if (mapLayerVis.inat) p.inat.forEach(function (o) {
+          s += '<circle class="pt" data-slug="' + esc(o.slug || "") + '" data-info="' + esc(o.zh + "｜" + o.date + "（iNaturalist 鳥訊）") + '" cx="' + X(o.lng).toFixed(1) + '" cy="' + Y(o.lat).toFixed(1) + '" r="4.8" fill="var(--res-winter)" fill-opacity="0.85" stroke="var(--surface)" stroke-width="1"><title>' + esc(o.zh) + "｜" + esc(o.date) + "（iNaturalist 鳥訊）</title></circle>";
+        });
+        if (mapLayerVis.reps) p.reps.forEach(function (r) {
+          s += '<circle class="pt" data-slug="' + esc(r.slug) + '" data-info="' + esc(r.zh + "｜" + repTimeText(r) + "（社群回報）") + '" cx="' + X(r.lng).toFixed(1) + '" cy="' + Y(r.lat).toFixed(1) + '" r="5.4" fill="var(--warn)" fill-opacity="0.9" stroke="var(--surface)" stroke-width="1"><title>' + esc(r.zh) + "｜社群回報</title></circle>";
+        });
+        s += "</svg>";
+        box.innerHTML = s;
+        box.querySelectorAll(".pt").forEach(function (cn) {
+          cn.addEventListener("click", function () {
+            var info = cn.getAttribute("data-info"), slug = cn.getAttribute("data-slug");
+            var has = slug && birdBySlug(slug);
+            document.getElementById("mapInfo").textContent = "點位：" + info + (has ? "——已在下方跨資料集檢視開啟此鳥種明細。" : "");
+            if (has) selectSpecies(slug, true);
+          });
+        });
+      }
+      function renderMap(list) {
+        var box = document.getElementById("mapBox");
+        if (!box || !DATA) return;
+        var p = mapPoints(list);
+        renderMapLegend(p);
+        renderMapDots(list, p);
+      }
+
+      /* ================= 今日推薦賞鳥 ================= */
+      function renderReco(list) {
+        var el = document.getElementById("recoList"), meta = document.getElementById("recoMeta");
+        if (!el) return;
+        if (!list.length) { el.innerHTML = '<p class="empty">目前篩選下沒有可推薦的地點。</p>'; meta.textContent = ""; return; }
+        var month = state.month > 0 ? state.month : parseInt(new Date().toLocaleString("en-US", { timeZone: "Asia/Taipei", month: "numeric" }), 10);
+        var slugSet = {}, birdMap = {};
+        list.forEach(function (b) { slugSet[b.slug] = true; birdMap[b.slug] = b; });
+        var locSpecies = {};
+        DATA.sightings.forEach(function (sg) {
+          if (!slugSet[sg.slug]) return;
+          if (!locSpecies[sg.loc]) locSpecies[sg.loc] = {};
+          locSpecies[sg.loc][sg.slug] = true;
+        });
+        var recentSet = {};
+        filteredReports().forEach(function (r) { recentSet[r.slug] = true; });
+        DATA.inat.forEach(function (o) { if (o.slug) recentSet[o.slug] = true; });
+        var cands = Object.keys(locSpecies).map(function (loc) {
+          var slugs = Object.keys(locSpecies[loc]);
+          var act = 0;
+          slugs.forEach(function (sl) { var b = birdMap[sl]; if (b && b.mc) act += b.mc[month - 1] || 0; });
+          var rec = slugs.filter(function (sl) { return recentSet[sl]; }).length;
+          return { loc: loc, slugs: slugs, richness: slugs.length, act: act, rec: rec };
+        });
+        if (!cands.length) { el.innerHTML = '<p class="empty">目前篩選下沒有熱點地點可推薦。</p>'; return; }
+        var maxRich = Math.max.apply(null, cands.map(function (c) { return c.richness; }));
+        var maxAct = Math.max.apply(null, cands.map(function (c) { return c.act; }));
+        if (maxAct === 0) maxAct = 1;
+        var wxMul = 1, wxNotes = [];
+        if (WX && WX.data) {
+          if (WX.data.rainMm >= 1) { wxMul *= 0.8; wxNotes.push("目前有降雨（" + WX.data.rainMm + " mm），整體推薦分數已降權 20%——鳥類活動與觀察條件都會變差"); }
+          if (WX.data.windSpeedMs >= 8) { wxMul *= 0.9; wxNotes.push("風速偏強（" + WX.data.windSpeedMs + " m/s），已降權 10%——小型鳥類較少活動於開闊處"); }
+        }
+        cands.forEach(function (c) {
+          c.score = Math.round(100 * (0.4 * c.richness / maxRich + 0.3 * c.act / maxAct + 0.3 * (c.richness ? c.rec / c.richness : 0)) * wxMul);
+        });
+        cands.sort(function (a, b) { return b.score - a.score || b.richness - a.richness; });
+        meta.textContent = "基準月份：" + month + " 月" + (state.month > 0 ? "（依月份滑桿）" : "（目前月份）") + (WX ? (WX.live ? "｜天氣：即時" : "｜天氣：快照") : "");
+        el.innerHTML = (wxNotes.length ? '<p class="caption" style="color:var(--warn); font-weight:700; margin-top:8px;">' + wxNotes.join("；") + "。</p>" : "") +
+          cands.slice(0, 3).map(function (c, i) {
+            var species = c.slugs.map(function (sl) { return birdMap[sl]; }).filter(Boolean).sort(function (a, b) { return b.obs - a.obs; }).slice(0, 6);
+            var reason = "物種豐富度 " + c.richness + " 種、" + month + " 月觀測量合計 " + fmtNum(c.act) + " 次" +
+              (c.rec > 0 ? "、近期有 " + c.rec + " 種出現在社群回報或 iNaturalist 鳥訊中" : "、近期回報較少，主要依豐富度與季節活躍度入選");
+            return '<div class="reco"><div class="rt"><span class="rank-badge">' + (i + 1) + '</span><span class="rname">' + esc(c.loc) + '</span><span class="rscore">' + c.score + ' 分</span></div><p class="rreason">推薦理由：' + reason + '。</p><p class="rspecies">預期可見（依觀測次數）：' + species.map(function (b) { return esc(b.zh); }).join("、") + "</p></div>";
+          }).join("");
+      }
+
+      /* ================= 新增檢定 APA 敘述 ================= */
+      function renderAPA2(st) {
+        var el = document.getElementById("apaText2");
+        if (!el) return;
+        var out = [], plain = [];
+        if (st.chi) {
+          var c = st.chi;
+          var warnH = c.minE < 5 ? "惟最小期望次數為 " + c.minE.toFixed(2) + "（&lt; 5），卡方近似可能不準確，結果應保守詮釋，並建議合併類別後重驗。" : "";
+          var warnT = c.minE < 5 ? "惟最小期望次數為 " + c.minE.toFixed(2) + "（< 5），卡方近似可能不準確，結果應保守詮釋，並建議合併類別後重驗。" : "";
+          out.push("卡方獨立性檢定顯示，居留型態與熱點豐度等級（二分：rare／uncommon 為低、common／abundant 為高）之間" + (c.p < 0.05 ? "有" : "無") + "顯著相關，χ²(" + c.df + ", <i>N</i> = " + c.N + ") = " + fmt2(c.chi) + "，" + fmtP(c.p) + "，Cramér's <i>V</i> = " + fmtRho(c.V) + "。" + warnH);
+          plain.push("卡方獨立性檢定顯示，居留型態與熱點豐度等級（二分：rare／uncommon 為低、common／abundant 為高）之間" + (c.p < 0.05 ? "有" : "無") + "顯著相關，χ²(" + c.df + ", N = " + c.N + ") = " + fmt2(c.chi) + "，" + fmtPText(c.p) + "，Cramér's V = " + fmtRho(c.V) + "。" + warnT);
+        } else { out.push("卡方檢定：目前篩選下熱點紀錄不足或類別無變異，無法計算。"); plain.push("卡方檢定：目前篩選下熱點紀錄不足或類別無變異，無法計算。"); }
+        if (st.reg) {
+          var r = st.reg, mult = Math.pow(10, r.b).toFixed(2);
+          out.push("線性迴歸以 log<sub>10</sub> 觀測次數為依變項、出現月份數與居留型態（留鳥為參照組）為預測變項，整體模型解釋力 <i>R</i>² = " + fmtRho(r.R2) + "；出現月份數的未標準化係數 <i>b</i> = " + r.b.toFixed(3) + "，<i>t</i>(" + r.df + ") = " + fmt2(r.t) + "，" + fmtP(r.p) + "，即主要出現月份每增加 1 個月，預測觀測次數約乘以 " + mult + " 倍。");
+          plain.push("線性迴歸以 log10 觀測次數為依變項、出現月份數與居留型態（留鳥為參照組）為預測變項，整體模型解釋力 R² = " + fmtRho(r.R2) + "；出現月份數的未標準化係數 b = " + r.b.toFixed(3) + "，t(" + r.df + ") = " + fmt2(r.t) + "，" + fmtPText(r.p) + "，即主要出現月份每增加 1 個月，預測觀測次數約乘以 " + mult + " 倍。");
+        } else { out.push("線性迴歸：目前篩選下樣本不足（需 n ≥ 12），無法計算。"); plain.push("線性迴歸：目前篩選下樣本不足（需 n ≥ 12），無法計算。"); }
+        el.innerHTML = out.join(" ");
+        el.setAttribute("data-plain", plain.join(" "));
+      }
+
+      /* ================= 匯出目前篩選 CSV（給 JASP） ================= */
+      function csvCell(v) {
+        v = String(v == null ? "" : v);
+        return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+      }
+      function exportCSV() {
+        var list = currentList.slice().sort(function (a, b) { return b.obs - a.obs; });
+        var head = ["slug", "name_zh", "residency", "residency_zh", "present_month_count", "obs_count", "log10_obs_count", "protection_level", "protected_status", "iucn_status", "is_alien", "peak_month"];
+        var lines = [head.join(",")];
+        list.forEach(function (b) {
+          var peak = 1;
+          for (var i = 1; i < 12; i++) if ((b.mc[i] || 0) > (b.mc[peak - 1] || 0)) peak = i + 1;
+          var row = [b.slug, b.zh, b.res, RES_ZH[b.res], b.pmc, b.obs, parseFloat(Math.log10(Math.max(b.obs, 1)).toFixed(4)), b.pl, b.ps, b.iucn, b.alien, peak];
+          lines.push(row.map(csvCell).join(","));
+        });
+        var blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+        var dateStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Taipei" });
+        var resOn = RES_ORDER.filter(function (r) { return state.res[r]; }).length;
+        var fname = "kinmen_birds_filtered_" + dateStr + "_n" + list.length + "_res" + resOn + (state.month > 0 ? "_m" + state.month : "") + (state.prot !== "all" ? "_" + state.prot : "") + (state.loc !== "all" ? "_loc" : "") + ".csv";
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = fname;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 400);
+        var m = document.getElementById("exportMsg");
+        m.textContent = "已下載 " + fname + "（" + list.length + " 種）";
+        setTimeout(function () { m.textContent = ""; }, 5000);
+      }
+
+      /* ================= 辨識模型資料集（照片＋語音彙總快照） ================= */
+      var modelApaPlain = "";
+      function photoOf(b) { var p = MODEL_PHOTO[b.sci]; return p ? { kin: p[0], tr: p[1], tot: p[0] + p[1] } : null; }
+      function audioOf(b) { var a = MODEL_AUDIO[b.sci]; return a ? { rec: a[0], len: a[1], seg: a[2], inModel: a[3] === 1 } : null; }
+      function kvHTML(pairs) {
+        return pairs.map(function (pr) {
+          return "<div><div class='k'>" + pr[0] + "</div><div class='v'>" + pr[1] + "</div></div>";
+        }).join("");
+      }
+      function renderModels(list) {
+        var rows = [];
+        list.forEach(function (b) {
+          var p = photoOf(b), a = audioOf(b);
+          if (p && a) rows.push({ b: b, p: p, a: a });
+        });
+        var photoEl = document.getElementById("photoStats");
+        if (!rows.length) {
+          photoEl.innerHTML = kvHTML([["模型資料", "目前篩選無對應鳥種"]]);
+          document.getElementById("audioStats").innerHTML = "";
+          document.getElementById("audioGaps").innerHTML = "";
+          document.getElementById("photoHist").innerHTML = '<p class="empty">無資料。</p>';
+          document.getElementById("photoStack").innerHTML = "";
+          document.getElementById("photoNote").textContent = "";
+          document.getElementById("mmScatter").innerHTML = '<p class="empty">無資料。</p>';
+          document.getElementById("mmCorr").innerHTML = "";
+          document.getElementById("apaModel").innerHTML = "目前篩選下無可分析的鳥種。";
+          modelApaPlain = "";
+          return;
+        }
+        /* ---- 照片模型 ---- */
+        var tots = rows.map(function (r) { return r.p.tot; });
+        var dTot = describe(tots);
+        var sumTot = tots.reduce(function (x, y) { return x + y; }, 0);
+        var sumKin = rows.reduce(function (x, r) { return x + r.p.kin; }, 0);
+        var sumTr = rows.reduce(function (x, r) { return x + r.p.tr; }, 0);
+        var trSp = rows.filter(function (r) { return r.p.tr > 0; });
+        var maxRow = rows.slice().sort(function (x, y) { return y.p.tot - x.p.tot; })[0];
+        var minRow = rows.slice().sort(function (x, y) { return x.p.tot - y.p.tot; })[0];
+        photoEl.innerHTML = kvHTML([
+          ["訓練影像總數", fmtNum(sumTot) + " 張"],
+          ["每種中位數", fmtVal(dTot.med) + " 張"],
+          ["最多", maxRow.b.zh + " " + fmtNum(maxRow.p.tot) + " 張"],
+          ["最少", minRow.b.zh + " " + fmtNum(minRow.p.tot) + " 張"],
+          ["不平衡比", (dTot.max / dTot.min).toFixed(1) + " 倍"],
+          ["遷移擴充", trSp.length + " 種｜" + fmtNum(sumTr) + " 張"]
+        ]);
+        // 直方圖（每 50 張一箱）
+        (function () {
+          var W = 520, H = 190, L = 34, R = 8, T = 10, B = 26, iw = W - L - R, ih = H - T - B;
+          var lo = Math.floor(dTot.min / 50) * 50, hi = Math.ceil((dTot.max + 1) / 50) * 50;
+          var nb = Math.max(1, Math.round((hi - lo) / 50)), counts = [];
+          for (var i = 0; i < nb; i++) counts.push(0);
+          tots.forEach(function (v) { counts[Math.min(nb - 1, Math.floor((v - lo) / 50))]++; });
+          var maxC = Math.max.apply(null, counts.concat([1]));
+          var s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="照片訓練影像數分布直方圖">';
+          s += '<g class="grid"><line x1="' + L + '" x2="' + (W - R) + '" y1="' + (T + ih) + '" y2="' + (T + ih) + '"/></g>';
+          counts.forEach(function (cn, ci) {
+            var bw = iw / nb;
+            var x = L + ci * bw, h = cn / maxC * ih;
+            s += '<rect x="' + (x + 1.5) + '" y="' + (T + ih - h) + '" width="' + (bw - 3) + '" height="' + h + '" rx="3" fill="var(--accent)" fill-opacity="0.85"><title>' + (lo + ci * 50) + "–" + (lo + ci * 50 + 49) + " 張：" + cn + ' 種</title></rect>';
+            if (cn) s += '<text x="' + (x + bw / 2) + '" y="' + (T + ih - h - 4) + '" text-anchor="middle" font-size="11" fill="var(--muted)">' + cn + "</text>";
+            if (ci % 2 === 0) s += '<text x="' + (x + bw / 2) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="var(--muted)">' + (lo + ci * 50) + "</text>";
+          });
+          s += "</svg>";
+          document.getElementById("photoHist").innerHTML = s;
+        })();
+        // 前 12 名堆疊長條
+        (function () {
+          var top = rows.slice().sort(function (x, y) { return y.p.tot - x.p.tot; }).slice(0, 12);
+          var maxT = top.length ? top[0].p.tot : 1;
+          document.getElementById("photoStack").innerHTML = top.map(function (r) {
+            var kw = r.p.kin / maxT * 100, tw = r.p.tr / maxT * 100;
+            return '<div class="locrow"><button type="button" class="lname" data-slug="' + esc(r.b.slug) + '">' + esc(r.b.zh) + '</button>' +
+              '<div class="bar" style="display:flex;"><i style="width:' + kw + '%; background:var(--accent); border-radius:6px 0 0 6px;" title="金門在地 ' + r.p.kin + ' 張"></i>' +
+              '<i style="width:' + tw + '%; background:var(--res-summer); border-radius:0 6px 6px 0;" title="遷移擴充 ' + r.p.tr + ' 張"></i></div>' +
+              '<div class="lval">' + fmtNum(r.p.tot) + " 張</div></div>";
+          }).join("");
+          document.querySelectorAll("#photoStack button[data-slug]").forEach(function (btn) {
+            btn.addEventListener("click", function () { selectSpecies(btn.getAttribute("data-slug"), true); });
+          });
+          var pureN = rows.length - trSp.length;
+          document.getElementById("photoNote").textContent = "金門在地影像共 " + fmtNum(sumKin) + " 張（" + (sumKin / sumTot * 100).toFixed(1) + "%）；" + pureN + " 種完全使用金門在地影像，" + trSp.length + " 種以遷移學習擴充 " + fmtNum(sumTr) + " 張（" + (sumTr / sumTot * 100).toFixed(1) + "%）補足在地資料不足的物種。點鳥名查看明細。";
+        })();
+        /* ---- 語音模型 ---- */
+        var recSum = rows.reduce(function (x, r) { return x + r.a.rec; }, 0);
+        var lenSum = rows.reduce(function (x, r) { return x + r.a.len; }, 0);
+        var segSum = rows.reduce(function (x, r) { return x + r.a.seg; }, 0);
+        var covN = rows.filter(function (r) { return r.a.rec > 0; }).length;
+        var inN = rows.filter(function (r) { return r.a.inModel; }).length;
+        document.getElementById("audioStats").innerHTML = kvHTML([
+          ["錄音總筆數", fmtNum(recSum) + " 筆"],
+          ["涵蓋物種", covN + " 種"],
+          ["進模型（≥ 4 筆）", inN + " 種"],
+          ["錄音總時長", fmtNum(lenSum) + " 秒"],
+          ["3 秒片段總數", fmtNum(segSum) + " 個"],
+          ["每種錄音上限", "15 筆"]
+        ]);
+        (function () {
+          var zero = rows.filter(function (r) { return r.a.rec === 0; });
+          var low = rows.filter(function (r) { return r.a.rec > 0 && !r.a.inModel; });
+          var h = "";
+          function chipRow(title, arr, suffix) {
+            if (!arr.length) return "";
+            return "<p style='margin-top:8px; font-size:14px;'><b>" + title + "</b></p><div class='chipset'>" + arr.map(function (r) {
+              return '<button type="button" class="spchip" data-slug="' + esc(r.b.slug) + '">' + esc(r.b.zh) + suffix(r) + "</button>";
+            }).join("") + "</div>";
+          }
+          h += chipRow("零錄音物種（無任何 Xeno-canto 錄音）", zero, function () { return ""; });
+          h += chipRow("錄音不足、未進模型（&lt; 4 筆）", low, function (r) { return "（" + r.a.rec + " 筆）"; });
+          if (!h) h = '<p class="caption" style="margin-top:8px;">目前篩選內的物種皆有錄音且皆達進模型門檻。</p>';
+          document.getElementById("audioGaps").innerHTML = h;
+          document.querySelectorAll("#audioGaps button[data-slug]").forEach(function (btn) {
+            btn.addEventListener("click", function () { selectSpecies(btn.getAttribute("data-slug"), true); });
+          });
+        })();
+        // benchmark 表（全資料固定，不隨篩選變動）
+        document.getElementById("benchBody").innerHTML = AUDIO_BENCH.map(function (r) {
+          return "<tr><td class='nm'>" + esc(r[0]) + "</td><td class='num'>" + r[1].toFixed(4) + "</td><td class='num'>" + r[2].toFixed(4) + "</td><td class='num'>" + r[3].toFixed(4) + "</td></tr>";
+        }).join("");
+        /* ---- 多模態散佈＋相關 ---- */
+        var spPO = spearman(rows.map(function (r) { return r.p.tot; }), rows.map(function (r) { return r.b.obs; }));
+        var spAO = spearman(rows.map(function (r) { return r.a.rec; }), rows.map(function (r) { return r.b.obs; }));
+        var spAP = spearman(rows.map(function (r) { return r.a.rec; }), rows.map(function (r) { return r.p.tot; }));
+        (function () {
+          var W = 720, H = 330, L = 44, R = 14, T = 12, B = 34, iw = W - L - R, ih = H - T - B;
+          var maxX = Math.max.apply(null, tots.concat([100])) * 1.05;
+          var medX = dTot.med;
+          var recs = rows.map(function (r) { return r.a.rec; });
+          var medY = describe(recs).med;
+          function X(v) { return L + v / maxX * iw; }
+          function Y(v) { return T + ih - v / 16 * ih; }
+          var s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="照片訓練量與語音錄音數散佈圖">';
+          s += '<g class="grid">';
+          [0, 4, 8, 12, 15].forEach(function (tv) { s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(tv) + '" y2="' + Y(tv) + '"/>'; });
+          s += "</g>";
+          s += '<line x1="' + X(medX) + '" x2="' + X(medX) + '" y1="' + T + '" y2="' + (T + ih) + '" stroke="var(--muted)" stroke-dasharray="5 4"/>';
+          s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(medY) + '" y2="' + Y(medY) + '" stroke="var(--muted)" stroke-dasharray="5 4"/>';
+          s += '<g class="axis">';
+          [0, 4, 8, 12, 15].forEach(function (tv) { s += '<text x="' + (L - 6) + '" y="' + (Y(tv) + 4) + '" text-anchor="end">' + tv + "</text>"; });
+          [0, 150, 300, 450, 600].forEach(function (tv) { if (tv <= maxX) s += '<text x="' + X(tv) + '" y="' + (H - 18) + '" text-anchor="middle">' + tv + "</text>"; });
+          s += '<text x="' + (L + iw / 2) + '" y="' + (H - 3) + '" text-anchor="middle">照片訓練影像總數（張）</text>';
+          s += '<text x="' + (X(medX) + 5) + '" y="' + (T + 12) + '">中位數 ' + fmtVal(medX) + " 張</text>";
+          s += "</g>";
+          rows.forEach(function (r, i) {
+            var jit = (((i * 53) % 9) - 4) * 0.09;
+            var cx = X(r.p.tot), cy = Y(Math.max(0, r.a.rec + jit));
+            var zero = r.a.rec === 0;
+            s += '<circle class="pt" data-slug="' + esc(r.b.slug) + '" cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + (zero ? 6 : 5) + '" fill="' + RES_COLOR[r.b.res] + '" fill-opacity="' + (zero ? 0.35 : 0.8) + '"' + (zero ? ' stroke="var(--bad)" stroke-width="1.6"' : "") + '><title>' + esc(r.b.zh) + "：照片 " + r.p.tot + " 張、語音 " + r.a.rec + " 筆、觀測 " + r.b.obs + " 次</title></circle>";
+            if (zero || r === maxRow) s += '<text x="' + (cx + 8) + '" y="' + (cy + 4) + '" font-size="11.5" fill="var(--ink)">' + esc(r.b.zh) + "</text>";
+          });
+          s += "</svg>";
+          var el = document.getElementById("mmScatter");
+          el.innerHTML = s;
+          el.querySelectorAll(".pt").forEach(function (c) {
+            c.addEventListener("click", function () { selectSpecies(c.getAttribute("data-slug"), true); });
+          });
+        })();
+        function corrCard(title, sp, note) {
+          if (!sp) return { k: title, v: '<span class="na">樣本不足</span>', s: note };
+          return { k: title, v: "ρ = " + fmtRho(sp.rho), s: fmtP(sp.p) + "｜" + sigHTML(sp.p) + (note ? "<br/>" + note : "") };
+        }
+        var ccards = [
+          corrCard("Spearman：照片訓練量 × 觀測次數", spPO, "常被觀測到的物種，訓練影像也傾向較多"),
+          corrCard("Spearman：語音錄音數 × 觀測次數", spAO, "每種上限 15 筆的天花板截斷壓縮變異，解讀保守"),
+          corrCard("Spearman：語音錄音數 × 照片訓練量", spAP, "兩模態資料量未見同步增減")
+        ];
+        document.getElementById("mmCorr").innerHTML = ccards.map(function (c) {
+          return '<div class="test"><div class="k">' + c.k + '</div><div class="v">' + c.v + '</div><div class="s">' + c.s + "</div></div>";
+        }).join("");
+        /* ---- 多模態 APA ---- */
+        (function () {
+          function rhoText(sp) { return sp ? "ρ(" + (sp.n - 2) + ") = " + fmtRho(sp.rho) + "，" + fmtPText(sp.p) : "樣本不足無法計算"; }
+          function rhoHTML(sp) { return sp ? "ρ(" + (sp.n - 2) + ") = " + fmtRho(sp.rho) + "，" + fmtP(sp.p) : "樣本不足無法計算"; }
+          var zeroNames = rows.filter(function (r) { return r.a.rec === 0; }).map(function (r) { return r.b.zh; });
+          var h = "", plain = [];
+          function sent(hh, tt) { plain.push(tt); return hh; }
+          h += "<p>" + sent(
+            "本研究另串接兩個辨識模型訓練資料集（彙總快照，非即時 API）：照片模型涵蓋 " + rows.length + " 種、訓練影像共 " + fmtNum(sumTot) + " 張（<i>Mdn</i> = " + fmtVal(dTot.med) + "），其中 " + trSp.length + " 種以遷移學習擴充 " + fmtNum(sumTr) + " 張；語音模型涵蓋 " + covN + " 種、錄音共 " + fmtNum(recSum) + " 筆，其中 " + inN + " 種達建模門檻（≥ 4 筆）。",
+            "本研究另串接兩個辨識模型訓練資料集（彙總快照，非即時 API）：照片模型涵蓋 " + rows.length + " 種、訓練影像共 " + fmtNum(sumTot) + " 張（Mdn = " + fmtVal(dTot.med) + "），其中 " + trSp.length + " 種以遷移學習擴充 " + fmtNum(sumTr) + " 張；語音模型涵蓋 " + covN + " 種、錄音共 " + fmtNum(recSum) + " 筆，其中 " + inN + " 種達建模門檻（≥ 4 筆）。") + "</p>";
+          h += "<p style='margin-top:8px;'>" + sent(
+            "照片訓練影像總數與物種觀測次數的 Spearman 等級相關為 " + rhoHTML(spPO) + (spPO && spPO.p < 0.05 ? "，達統計顯著，顯示常被記錄的物種其照片訓練資料亦較多，呈弱至中等正相關" : "，未達統計顯著") + "。",
+            "照片訓練影像總數與物種觀測次數的 Spearman 等級相關為 " + rhoText(spPO) + (spPO && spPO.p < 0.05 ? "，達統計顯著，顯示常被記錄的物種其照片訓練資料亦較多，呈弱至中等正相關" : "，未達統計顯著") + "。") + "</p>";
+          h += "<p style='margin-top:8px;'>" + sent(
+            "語音錄音數與觀測次數的相關為 " + rhoHTML(spAO) + (spAO && spAO.p < 0.05 ? "，達統計顯著" : "，未達統計顯著") + "；惟語音資料每種錄音上限為 15 筆，多數物種集中於上限值，天花板截斷效應壓縮了物種間變異，此未顯著結果不宜直接解讀為兩者無關。",
+            "語音錄音數與觀測次數的相關為 " + rhoText(spAO) + (spAO && spAO.p < 0.05 ? "，達統計顯著" : "，未達統計顯著") + "；惟語音資料每種錄音上限為 15 筆，多數物種集中於上限值，天花板截斷效應壓縮了物種間變異，此未顯著結果不宜直接解讀為兩者無關。") + "</p>";
+          h += "<p style='margin-top:8px;'>" + sent(
+            "照片訓練量與語音錄音數之間的相關為 " + rhoHTML(spAP) + (spAP && spAP.p < 0.05 ? "，達統計顯著" : "，未達統計顯著") + "，兩種模態的資料量並未同步增減" + (zeroNames.length ? "；多模態短板方面，" + zeroNames.join("、") + " 在目前篩選下無任何語音錄音" : "") + "。",
+            "照片訓練量與語音錄音數之間的相關為 " + rhoText(spAP) + (spAP && spAP.p < 0.05 ? "，達統計顯著" : "，未達統計顯著") + "，兩種模態的資料量並未同步增減" + (zeroNames.length ? "；多模態短板方面，" + zeroNames.join("、") + " 在目前篩選下無任何語音錄音" : "") + "。") + "</p>";
+          document.getElementById("apaModel").innerHTML = h;
+          modelApaPlain = plain.join("\n");
+        })();
+      }
+
+      /* ================= 主渲染 ================= */
+      var currentList = [];
+      function renderAll() {
+        if (!DATA) return;
+        var f = filteredBirds();
+        currentList = f.list;
+        var st = computeStats(f.list);
+        renderStats(f.list, st);
+        renderBox(f.list);
+        renderScatter(f.list);
+        renderHeat(f.list);
+        renderLocRank(f.list);
+        renderSpList(f.list);
+        renderReports();
+        renderAPA(f.list, st, f.excluded);
+        renderTests2(st);
+        renderWarnings(f.list, st);
+        renderEDA(f.list, st);
+        renderModels(f.list);
+        renderMap(f.list);
+        renderReco(f.list);
+        renderAPA2(st);
+        document.getElementById("filterSummary").textContent = "目前條件：" + activeFilterText(f.list, f.excluded) + "｜納入 " + f.list.length + " 種" + (f.excluded ? "（異常值排除 " + f.excluded + " 種）" : "") + "。";
+        if (state.selSpecies && birdBySlug(state.selSpecies)) renderDetailSpecies(state.selSpecies);
+        else if (state.selLoc) renderDetailLocation(state.selLoc);
+      }
+
+      /* ================= 控制項 ================= */
+      function buildResChips() {
+        var el = document.getElementById("resChips");
+        el.innerHTML = RES_ORDER.map(function (r) {
+          return '<label class="chip"><input type="checkbox" data-res="' + r + '" checked /><span class="sw" style="background:' + RES_COLOR[r] + '"></span>' + RES_ZH[r] + "</label>";
+        }).join("");
+        el.querySelectorAll("input[data-res]").forEach(function (cb) {
+          cb.addEventListener("change", function () { state.res[cb.getAttribute("data-res")] = cb.checked; renderAll(); });
+        });
+      }
+      function buildLocationOptions() {
+        var sel = document.getElementById("locSel");
+        var agg = locationAgg(null);
+        sel.innerHTML = '<option value="all">全部地點（' + agg.length + " 個）</option>" + agg.map(function (m) {
+          return '<option value="' + esc(m.loc) + '">' + esc(m.loc) + "（" + m.richness + " 種）</option>";
+        }).join("");
+        sel.value = state.loc;
+      }
+      function resetFilters() {
+        state.res = { resident: true, winter: true, summer: true, passage: true };
+        state.prot = "all"; state.month = 0; state.minObs = 0; state.loc = "all";
+        state.log = false; state.outliers = false;
+        document.querySelectorAll("#resChips input").forEach(function (cb) { cb.checked = true; });
+        document.getElementById("protSel").value = "all";
+        document.getElementById("locSel").value = "all";
+        document.getElementById("monthRange").value = 0;
+        document.getElementById("obsRange").value = 0;
+        document.getElementById("logToggle").checked = false;
+        document.getElementById("outToggle").checked = false;
+        syncRangeLabels();
+        renderAll();
+      }
+      function syncRangeLabels() {
+        document.getElementById("monthVal").textContent = state.month === 0 ? "全部月份" : state.month + " 月（僅主要出現於此月的鳥種）";
+        document.getElementById("obsVal").textContent = state.minObs;
+      }
+      function wireControls() {
+        document.getElementById("protSel").addEventListener("change", function (e) { state.prot = e.target.value; renderAll(); });
+        document.getElementById("locSel").addEventListener("change", function (e) { state.loc = e.target.value; renderAll(); });
+        document.getElementById("monthRange").addEventListener("input", function (e) { state.month = parseInt(e.target.value, 10); syncRangeLabels(); renderAll(); });
+        document.getElementById("obsRange").addEventListener("input", function (e) { state.minObs = parseInt(e.target.value, 10); syncRangeLabels(); renderAll(); });
+        document.getElementById("logToggle").addEventListener("change", function (e) { state.log = e.target.checked; renderAll(); });
+        document.getElementById("outToggle").addEventListener("change", function (e) { state.outliers = e.target.checked; renderAll(); });
+        document.getElementById("resetBtn").addEventListener("click", resetFilters);
+        document.getElementById("refreshBtn").addEventListener("click", loadData);
+        document.getElementById("boxObsBtn").addEventListener("click", function () { state.boxVar = "obs"; document.getElementById("boxObsBtn").className = "on"; document.getElementById("boxMonBtn").className = ""; renderAll(); });
+        document.getElementById("boxMonBtn").addEventListener("click", function () { state.boxVar = "pmc"; document.getElementById("boxMonBtn").className = "on"; document.getElementById("boxObsBtn").className = ""; renderAll(); });
+        document.getElementById("spSearch").addEventListener("input", function (e) { state.spQuery = e.target.value; renderSpList(currentList); });
+        [["layerSight", "sight"], ["layerReps", "reps"], ["layerInat", "inat"]].forEach(function (pair) {
+          var cb = document.getElementById(pair[0]);
+          if (cb) cb.addEventListener("change", function () { mapLayerVis[pair[1]] = cb.checked; renderMap(currentList); });
+        });
+        document.getElementById("exportCsvBtn").addEventListener("click", exportCSV);
+        document.getElementById("copyApaModelBtn").addEventListener("click", function () {
+          var txt = modelApaPlain;
+          var done = function () { var m = document.getElementById("copyMsgModel"); m.textContent = "已複製"; setTimeout(function () { m.textContent = ""; }, 2200); };
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function () { fallbackCopy(txt); done(); });
+          else { fallbackCopy(txt); done(); }
+        });
+        document.getElementById("copyApa2Btn").addEventListener("click", function () {
+          var txt = document.getElementById("apaText2").getAttribute("data-plain") || "";
+          var done = function () { var m = document.getElementById("copyMsg2"); m.textContent = "已複製"; setTimeout(function () { m.textContent = ""; }, 2200); };
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function () { fallbackCopy(txt); done(); });
+          else { fallbackCopy(txt); done(); }
+        });
+        document.getElementById("copyApaBtn").addEventListener("click", function () {
+          var txt = document.getElementById("apaText").getAttribute("data-plain") || "";
+          var done = function () { var m = document.getElementById("copyMsg"); m.textContent = "已複製"; setTimeout(function () { m.textContent = ""; }, 2200); };
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function () { fallbackCopy(txt); done(); });
+          else { fallbackCopy(txt); done(); }
+        });
+      }
+      function fallbackCopy(txt) {
+        var ta = document.createElement("textarea");
+        ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); } catch (e) { /* 剪貼簿不可用時忽略 */ }
+        document.body.removeChild(ta);
+      }
+
+      /* ================= 啟動 ================= */
+      buildResChips();
+      wireControls();
+      syncRangeLabels();
+      loadData();
+      loadWeather();
+    
