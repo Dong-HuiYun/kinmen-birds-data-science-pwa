@@ -1,0 +1,26 @@
+{
+  "name": "金門鳥類資料科學互動儀表板",
+  "short_name": "金門鳥類儀表板",
+  "description": "七個資料集即時串接、EDA、假設檢定與 APA 結果，即時重算。",
+  "lang": "zh-Hant",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#eef3ef",
+  "theme_color": "#0e6b5c",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
