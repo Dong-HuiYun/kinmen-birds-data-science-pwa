@@ -1,0 +1,23 @@
+# 金門鳥類資料科學互動儀表板（PWA）
+
+金門鳥類資料科學期末專案的互動儀表板，封裝為 PWA，可安裝到手機／桌面，離線可開啟（即時 API 需連網，離線時使用內建快照備援）。
+
+## 固定連結
+
+https://dong-huiyun.github.io/kinmen-birds-data-science-pwa/
+
+## 內容
+
+- 七個資料集：birds／sightings／iNaturalist／reports／weather 五個即時 API，加上照片模型與語音模型彙總
+- EDA 資料品質面板、篩選即時重算檢定、自動 APA 敘述、匯出篩選 CSV 給 JASP
+- 地圖為三色圓點座標投影（熱點／社群回報／iNaturalist）
+
+## 版本管理
+
+- `index.html`：儀表板本體（由 Muse space 匯出後加上 PWA 標籤與 service worker 註冊）
+- `manifest.webmanifest`、`sw.js`、`icon.svg`、`icon-maskable.svg`：PWA 封裝
+- 推送到 `main` 後，GitHub Actions 會自動部署到 GitHub Pages，固定連結不變
+
+## 資料來源
+
+正式 API：https://kinmen-birds-api.donghuiyun446.workers.dev （公開唯讀端點）
