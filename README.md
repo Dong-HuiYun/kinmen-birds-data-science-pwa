@@ -24,3 +24,4 @@ https://dong-huiyun.github.io/kinmen-birds-data-science-pwa/
 正式 API：https://kinmen-birds-api.donghuiyun446.workers.dev （公開唯讀端點）
 - SDG 對應面板：聯合國 SDG API（指標 15.5.1 紅皮書指數，全球／東亞即時抓取、快照備援），六張目標卡（15／14／13／11／4／17）代理指標隨篩選重算，附 RQ×SDG 對照表與可複製敘述。
 - USR 面板：在地問題（保育熱點優先序、賞鳥分流與繁殖季干擾、生態教育門檻）與回應、成效量測方式；SDG 卡新增 8.9 永續觀光；鳥種明細連結回原網站圖鑑。
+- 頂部欄分頁：總覽／圖表與 EDA／模型資料／外部資料／SDG 與 USR／物種與地圖／APA 與方法，篩選面板跨分頁常駐，支援 #分頁 深連結。

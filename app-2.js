@@ -971,3 +971,47 @@
       });
       loadSdg();
 
+      /* ================= 頂部欄分頁 ================= */
+      (function initTabs() {
+        var byLabel = {
+          "描述統計": "overview", "統計檢定結果": "overview", "進階檢定結果": "overview",
+          "EDA 資料品質": "charts",
+          "辨識模型資料集": "models",
+          "外部開放資料": "external",
+          "SDG 永續發展目標對應": "sdg", "USR 大學社會責任：在地問題與行動": "sdg",
+          "跨資料集檢視": "species", "地圖檢視": "species",
+          "APA 結果敘述": "apa", "方法與限制": "apa"
+        };
+        document.querySelectorAll("section[aria-label]").forEach(function (el) {
+          var t = byLabel[el.getAttribute("aria-label")];
+          if (t) el.setAttribute("data-tab-panel", t);
+        });
+        function gridOf(id, tab) {
+          var el = document.getElementById(id);
+          if (!el) return;
+          var g = el.closest(".grid2") || el.closest("section");
+          if (g) g.setAttribute("data-tab-panel", tab);
+        }
+        gridOf("wxCard", "overview");
+        gridOf("boxChart", "charts");
+        gridOf("heatmap", "charts");
+        var warn = document.getElementById("warnBanner");
+        if (warn) warn.setAttribute("data-tab-panel", "overview");
+        var btns = Array.prototype.slice.call(document.querySelectorAll("#tabBar .tabbtn"));
+        var panels = Array.prototype.slice.call(document.querySelectorAll("[data-tab-panel]"));
+        function showTab(tab, push) {
+          if (!btns.some(function (b) { return b.getAttribute("data-tab") === tab; })) tab = "overview";
+          btns.forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-tab") === tab); });
+          panels.forEach(function (p) { p.hidden = p.getAttribute("data-tab-panel") !== tab; });
+          if (push && location.hash !== "#" + tab) history.replaceState(null, "", "#" + tab);
+        }
+        btns.forEach(function (b) {
+          b.addEventListener("click", function () {
+            showTab(b.getAttribute("data-tab"), true);
+            document.getElementById("tabBar").scrollIntoView({ block: "start" });
+          });
+        });
+        window.addEventListener("hashchange", function () { showTab(location.hash.replace("#", ""), false); });
+        showTab(location.hash.replace("#", "") || "overview", false);
+      })();
+

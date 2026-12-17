@@ -12,6 +12,12 @@
     <style>
       button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
       body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+
+      .tabbar{ position:sticky; top:0; z-index:50; display:flex; gap:6px; overflow-x:auto; padding:10px 2px; margin:14px 0 4px; background:var(--bg); border-bottom:2px solid var(--line); scrollbar-width:thin; }
+      .tabbtn{ flex:0 0 auto; border:1px solid var(--line); background:var(--surface); color:var(--muted); border-radius:999px; padding:8px 16px; font-size:15px; font-weight:700; cursor:pointer; white-space:nowrap; }
+      .tabbtn:hover{ color:var(--ink); }
+      .tabbtn.on{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+      [hidden]{ display:none !important; }
     </style>
     <style>
       :root{
@@ -290,6 +296,17 @@
           <button type="button" id="refreshBtn">重新抓取 API</button>
         </div>
       </header>
+
+
+      <nav class="tabbar" id="tabBar" aria-label="儀表板分頁">
+        <button type="button" class="tabbtn on" data-tab="overview">總覽</button>
+        <button type="button" class="tabbtn" data-tab="charts">圖表與 EDA</button>
+        <button type="button" class="tabbtn" data-tab="models">模型資料</button>
+        <button type="button" class="tabbtn" data-tab="external">外部資料</button>
+        <button type="button" class="tabbtn" data-tab="sdg">SDG 與 USR</button>
+        <button type="button" class="tabbtn" data-tab="species">物種與地圖</button>
+        <button type="button" class="tabbtn" data-tab="apa">APA 與方法</button>
+      </nav>
 
       <section class="panel" aria-label="篩選與參數">
         <div class="panel-head"><h2>篩選與參數</h2><span class="hint">任一調整都會即時重算下方所有統計與圖表</span><span class="spacer" style="flex:1"></span><button type="button" class="small" id="resetBtn">重設為全資料</button></div>
