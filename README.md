@@ -8,7 +8,7 @@ https://dong-huiyun.github.io/kinmen-birds-data-science-pwa/
 
 ## 內容
 
-- 十個資料集：birds／sightings／iNaturalist／reports／weather 五個即時 API、照片與語音模型彙總，加上外部開放資料 GBIF（即時）、Open-Meteo 海洋／潮汐（即時）與 TBIA（快照，公開 API 無 CORS；經 Worker 代理 /api/tbia-summary 可即時化）
+- 十一個資料集：birds／sightings／iNaturalist／reports／weather 五個即時 API、照片與語音模型彙總，加上外部開放資料 GBIF（即時）、Open-Meteo 海洋／潮汐（即時）與 TBIA（快照，公開 API 無 CORS；經 Worker 代理 /api/tbia-summary 可即時化）
 - EDA 資料品質面板、篩選即時重算檢定、自動 APA 敘述、匯出篩選 CSV 給 JASP
 - 地圖為三色圓點座標投影（熱點／社群回報／iNaturalist）
 
@@ -22,3 +22,4 @@ https://dong-huiyun.github.io/kinmen-birds-data-science-pwa/
 ## 資料來源
 
 正式 API：https://kinmen-birds-api.donghuiyun446.workers.dev （公開唯讀端點）
+- SDG 對應面板：聯合國 SDG API（指標 15.5.1 紅皮書指數，全球／東亞即時抓取、快照備援），六張目標卡（15／14／13／11／4／17）代理指標隨篩選重算，附 RQ×SDG 對照表與可複製敘述。

@@ -164,6 +164,7 @@
           ["GBIF 出現紀錄", EXT.gbif.total.toLocaleString("en-US") + " 筆", (EXT.live.gbif ? "即時 API" : "快照備援（" + EXT.fetchedAt + "）") + "｜金門周邊矩形鳥綱紀錄｜以學名（GBIF 接受名）串接主檔 100／100 種｜與本站／TBIA 來源重疊，不可相加"],
           ["TBIA 出現紀錄", EXT.tbia.total.toLocaleString("en-US") + " 筆", "快照（" + EXT.fetchedAt + "，公開 API 無 CORS 許可）｜金門縣鳥類紀錄，敏感物種座標模糊化｜以中文名／學名＋縣市查詢（取較大值，涵蓋同物異名與亞種）串接 100／100 種"],
           ["Open-Meteo 海洋／潮汐", "逐時 72 小時", (EXT.live.marine ? "即時 API" : "快照備援（" + EXT.fetchedAt + "）") + "｜海平面高度（含潮汐）、浪高、海溫｜模式推估約 8 公里解析度，非正式潮汐預報"],
+          ["聯合國 SDG 指標 15.5.1", "全球 33 年／東亞 46 年", (typeof SDG !== "undefined" && SDG.live ? "即時 API（unstats.un.org/sdgapi）" : "快照備援（2026-12-17 擷取）") + "｜紅皮書指數 ER_RSK_LST｜臺灣不在聯合國資料庫國家列中，以全球／東亞作脈絡對照，臺灣官方值 0.8618（2024）引自臺灣永續發展目標"],
           ["語音辨識模型訓練資料", "100 列", "訓練彙總快照（非即時 API）｜以學名串接主檔 100／100 種｜4 種零錄音（鵲鴝、小桑鳲、棕背伯勞、大陸畫眉）｜黑面琵鷺 1 筆、白臉鴴 2 筆未達建模門檻｜每種上限 15 筆（截斷）"]
         ];
         tb.innerHTML = rows.map(function (r) {
@@ -579,6 +580,7 @@
         renderEDA(f.list, st);
         renderModels(f.list);
         renderExternal(f.list);
+        if (typeof renderSdg === "function") renderSdg(f.list);
         renderMap(f.list);
         renderReco(f.list);
         renderAPA2(st);
@@ -631,7 +633,7 @@
         document.getElementById("logToggle").addEventListener("change", function (e) { state.log = e.target.checked; renderAll(); });
         document.getElementById("outToggle").addEventListener("change", function (e) { state.outliers = e.target.checked; renderAll(); });
         document.getElementById("resetBtn").addEventListener("click", resetFilters);
-        document.getElementById("refreshBtn").addEventListener("click", function () { loadData(); loadWeather(); loadExternal(); });
+        document.getElementById("refreshBtn").addEventListener("click", function () { loadData(); loadWeather(); loadExternal(); if (typeof loadSdg === "function") loadSdg(); });
         document.getElementById("boxObsBtn").addEventListener("click", function () { state.boxVar = "obs"; document.getElementById("boxObsBtn").className = "on"; document.getElementById("boxMonBtn").className = ""; renderAll(); });
         document.getElementById("boxMonBtn").addEventListener("click", function () { state.boxVar = "pmc"; document.getElementById("boxMonBtn").className = "on"; document.getElementById("boxObsBtn").className = ""; renderAll(); });
         document.getElementById("spSearch").addEventListener("input", function (e) { state.spQuery = e.target.value; renderSpList(currentList); });
@@ -855,3 +857,113 @@
         else { fallbackCopy(txt); done(); }
       });
       loadExternal();
+
+      /* ================= SDG 對應（第十一資料集：聯合國 SDG API） ================= */
+      var SDG_SNAPSHOT = {"world":[[1993,0.8064],[1994,0.8058],[1995,0.80495],[1996,0.80386],[1997,0.8025],[1998,0.80108],[1999,0.7992],[2000,0.79748],[2001,0.79591],[2002,0.79395],[2003,0.79241],[2004,0.7907],[2005,0.78903],[2006,0.78737],[2007,0.78572],[2008,0.78407],[2009,0.78179],[2010,0.77926],[2011,0.77708],[2012,0.77449],[2013,0.77228],[2014,0.77007],[2015,0.76784],[2016,0.76536],[2017,0.7629],[2018,0.7607],[2019,0.7583],[2020,0.75612],[2021,0.75387],[2022,0.75127],[2023,0.74902],[2024,0.74692],[2025,0.74491]],"eastAsia":[[1980,0.8735],[1981,0.87306],[1982,0.87258],[1983,0.87209],[1984,0.87181],[1985,0.87141],[1986,0.87095],[1987,0.87055],[1988,0.87018],[1989,0.86975],[1990,0.86937],[1991,0.86893],[1992,0.86848],[1993,0.86812],[1994,0.86769],[1995,0.86708],[1996,0.86627],[1997,0.86514],[1998,0.86398],[1999,0.86246],[2000,0.86128],[2001,0.85994],[2002,0.85859],[2003,0.85746],[2004,0.85612],[2005,0.85482],[2006,0.85358],[2007,0.85215],[2008,0.85024],[2009,0.84852],[2010,0.84639],[2011,0.84448],[2012,0.8421],[2013,0.84016],[2014,0.83799],[2015,0.83565],[2016,0.83341],[2017,0.83152],[2018,0.82906],[2019,0.82695],[2020,0.82472],[2021,0.82278],[2022,0.82031],[2023,0.81837],[2024,0.81645],[2025,0.8142]]};
+      var SDG = { world: SDG_SNAPSHOT.world, eastAsia: SDG_SNAPSHOT.eastAsia, live: false };
+      function sdgFetchSeries(area) {
+        var url = "https://unstats.un.org/sdgapi/v1/sdg/Series/Data?seriesCode=ER_RSK_LST&areaCode=" + area + "&pageSize=100";
+        return extFetch(url).then(function (d) {
+          return (d.data || []).map(function (x) { return [Math.round(x.timePeriodStart), parseFloat(x.value)]; })
+            .filter(function (p) { return isFinite(p[0]) && isFinite(p[1]); })
+            .sort(function (a, b) { return a[0] - b[0]; });
+        });
+      }
+      function loadSdg() {
+        Promise.all([sdgFetchSeries("1"), sdgFetchSeries("30")]).then(function (r) {
+          if (r[0].length && r[1].length) { SDG.world = r[0]; SDG.eastAsia = r[1]; SDG.live = true; }
+        }).catch(function () {}).then(function () {
+          var el = document.getElementById("sdgSrc");
+          if (el) el.textContent = SDG.live ? "聯合國 SDG API：即時 API（指標 15.5.1 紅皮書指數）" : "聯合國 SDG API：快照（2026-12-17 擷取）";
+          if (typeof currentList !== "undefined" && currentList && currentList.length) renderSdg(currentList);
+          else if (DATA && DATA.birds) renderSdg(DATA.birds);
+        });
+      }
+      function sdgCard(color, title, target, proxy, note) {
+        return '<div class="test" style="border-top:6px solid ' + color + ';">' +
+          '<div class="k" style="color:' + color + ';">' + title + '</div>' +
+          '<div class="s" style="margin-top:4px;">' + target + '</div>' +
+          '<div class="v" style="font-size:16px; margin-top:8px;">' + proxy + '</div>' +
+          '<div class="s">' + note + '</div></div>';
+      }
+      function renderSdg(list) {
+        if (!list || !list.length) return;
+        var n = list.length;
+        var prot = list.filter(function (b) { return b.ps === "protected"; }).length;
+        var threat = list.filter(function (b) { return ["NT", "VU", "EN", "CR"].indexOf(b.iucn) >= 0; }).length;
+        var alien = list.filter(function (b) { return b.alien; }).length;
+        var mig = list.filter(function (b) { return b.res !== "resident"; }).length;
+        var winter = list.filter(function (b) { return b.res === "winter"; }).length;
+        var locs = {};
+        if (DATA && DATA.sightings) DATA.sightings.forEach(function (s) { locs[s.loc] = true; });
+        var locN = Object.keys(locs).length;
+        var reps = DATA && DATA.reports ? DATA.reports.length : 0;
+        var inatN = DATA && DATA.inat ? DATA.inat.length : 0;
+        var pct = function (x) { return n ? (x / n * 100).toFixed(0) + "%" : "—"; };
+        document.getElementById("sdgCards").innerHTML = [
+          sdgCard("#56C02B", "SDG 15 陸域生態系（主要）", "15.5 遏止生物多樣性喪失（指標 15.5.1 紅皮書指數）｜15.1 重要棲地｜15.8 外來入侵種",
+            "保育類 " + prot + " 種（" + pct(prot) + "）｜IUCN 近危以上 " + threat + " 種｜外來種 " + alien + " 種",
+            "對應 RQ1–RQ4；熱點 " + locN + " 處。代理指標非官方紅皮書指數。"),
+          sdgCard("#0A97D9", "SDG 14 海洋生態系", "14.2 沿海與海洋生態系永續管理",
+            "潮間帶熱點監測＋即時潮汐（Open-Meteo）",
+            "慈湖、浯江溪口等潮間帶為水鳥覓食棲地；對應 RQ4 與賞鳥推薦。"),
+          sdgCard("#3F7E44", "SDG 13 氣候行動", "13.1 強化氣候災害調適與韌性（物候監測）",
+            "遷徙性鳥種 " + mig + " 種（" + pct(mig) + "），其中冬候鳥 " + winter + " 種",
+            "出現月份與季節型態為遷徙物候指標；對應 RQ1、RQ2 與天氣資料集。"),
+          sdgCard("#FD9D24", "SDG 11 永續城市與社區", "11.7 安全、包容的綠地與公共空間",
+            "社群回報 " + reps + " 筆｜iNaturalist 近期鳥訊 " + inatN + " 筆",
+            "公民科學參與支持社區層級生物多樣性監測。"),
+          sdgCard("#C5192D", "SDG 4 優質教育", "4.7 永續發展與全球公民教育",
+            "照片＋語音融合辨識準確率 .8524（benchmark 快照）",
+            "互動儀表板與 AI 辨識為環境教育工具；對應 RQ5。"),
+          sdgCard("#19486A", "SDG 17 夥伴關係", "17.18 提升資料能力與開放資料",
+            "串接 11 個資料集（本站 API＋GBIF＋TBIA＋iNaturalist＋聯合國 SDG）",
+            "跨來源對照（RQ6）檢驗開放資料一致性；筆數重疊不可相加。")
+        ].join("");
+        renderSdgRli();
+        var w = SDG.world[SDG.world.length - 1], e = SDG.eastAsia[SDG.eastAsia.length - 1];
+        var apa = "本研究以聯合國永續發展目標（SDGs）為框架，主要對應 SDG 15（陸域生態系）之具體目標 15.5（遏止生物多樣性喪失），並延伸至 SDG 14、13、11、4 與 17。目前篩選之 " + n + " 種鳥類中，保育類 " + prot + " 種（" + pct(prot) + "）、IUCN 近危以上 " + threat + " 種、外來種 " + alien + " 種、遷徙性鳥種 " + mig + " 種，作為支持在地監測之代理指標。官方指標 15.5.1 紅皮書指數方面，聯合國 SDG 資料庫顯示全球指數於 " + w[0] + " 年為 " + w[1].toFixed(3) + "、東亞為 " + e[1].toFixed(3) + "，呈長期下降趨勢；臺灣永續發展目標指標 15.5.1（陸域脊椎動物紅皮書指數）2024 年為 0.8618。須注意代理指標與官方指標定義及範圍不同，不可互換，本研究結果僅支持監測與教育用途，不宣稱達成任一 SDG 目標。";
+        var apaEl = document.getElementById("apaSdg");
+        apaEl.textContent = apa;
+        apaEl.setAttribute("data-plain", apa);
+      }
+      function renderSdgRli() {
+        var el = document.getElementById("sdgRliChart");
+        if (!el) return;
+        var W = 520, H = 220, padL = 44, padR = 12, padT = 14, padB = 28;
+        var all = SDG.world.concat(SDG.eastAsia);
+        var x0 = Math.min.apply(null, all.map(function (p) { return p[0]; }));
+        var x1 = Math.max.apply(null, all.map(function (p) { return p[0]; }));
+        var y0 = 0.70, y1 = 0.90;
+        var X = function (v) { return padL + (v - x0) / (x1 - x0) * (W - padL - padR); };
+        var Y = function (v) { return padT + (y1 - v) / (y1 - y0) * (H - padT - padB); };
+        var line = function (pts, color) {
+          return '<polyline fill="none" stroke="' + color + '" stroke-width="2.5" points="' +
+            pts.map(function (p) { return X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1); }).join(" ") + '"/>';
+        };
+        var grid = [0.70, 0.75, 0.80, 0.85, 0.90].map(function (v) {
+          return '<line x1="' + padL + '" y1="' + Y(v) + '" x2="' + (W - padR) + '" y2="' + Y(v) + '" stroke="var(--border)" stroke-width="1"/>' +
+            '<text x="' + (padL - 6) + '" y="' + (Y(v) + 4) + '" font-size="11" text-anchor="end" fill="var(--muted)">' + v.toFixed(2) + '</text>';
+        }).join("");
+        var xticks = [1980, 1990, 2000, 2010, 2020, 2025].filter(function (v) { return v >= x0 && v <= x1; }).map(function (v) {
+          return '<text x="' + X(v) + '" y="' + (H - 8) + '" font-size="11" text-anchor="middle" fill="var(--muted)">' + v + '</text>';
+        }).join("");
+        var w = SDG.world[SDG.world.length - 1], e = SDG.eastAsia[SDG.eastAsia.length - 1];
+        el.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="紅皮書指數趨勢圖">' + grid + xticks +
+          line(SDG.eastAsia, "#0A97D9") + line(SDG.world, "#56C02B") +
+          '<circle cx="' + X(w[0]) + '" cy="' + Y(w[1]) + '" r="4" fill="#56C02B"/>' +
+          '<circle cx="' + X(e[0]) + '" cy="' + Y(e[1]) + '" r="4" fill="#0A97D9"/>' +
+          '<text x="' + (padL + 4) + '" y="' + (padT + 6) + '" font-size="12" fill="#0A97D9">東亞 ' + e[0] + "：" + e[1].toFixed(3) + '</text>' +
+          '<text x="' + (padL + 4) + '" y="' + (padT + 24) + '" font-size="12" fill="#56C02B">全球 ' + w[0] + "：" + w[1].toFixed(3) + '</text></svg>';
+        document.getElementById("sdgRliCaption").textContent =
+          "資料：聯合國 SDG API（指標 15.5.1，series ER_RSK_LST）" + (SDG.live ? "，即時抓取" : "，快照備援") +
+          "。指數愈接近 1 表示滅絕風險愈低；全球與東亞皆長期下降，顯示生物多樣性喪失尚未遏止。臺灣不在聯合國資料庫國家列中，故以東亞與全球作脈絡對照。";
+      }
+      document.getElementById("copyApaSdgBtn").addEventListener("click", function () {
+        var txt = document.getElementById("apaSdg").getAttribute("data-plain") || "";
+        var done = function () { var m = document.getElementById("copyMsgSdg"); m.textContent = "已複製"; setTimeout(function () { m.textContent = ""; }, 2200); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function () { fallbackCopy(txt); done(); });
+        else { fallbackCopy(txt); done(); }
+      });
+      loadSdg();
+
