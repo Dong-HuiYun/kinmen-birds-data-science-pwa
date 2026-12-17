@@ -1,6 +1,6 @@
 // 金門鳥類資料科學互動儀表板 PWA service worker
-const CACHE = "kinmen-birds-pwa-v1";
-const APP_SHELL = ["./", "index.html", "manifest.webmanifest", "icon.svg", "icon-maskable.svg"];
+const CACHE = "kinmen-birds-pwa-v2";
+const APP_SHELL = ["./", "index.html", "manifest.webmanifest", "icon.svg", "icon-maskable.svg", "data.js", "app-1.js", "app-2.js"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(APP_SHELL)));
