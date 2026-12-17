@@ -267,7 +267,7 @@
         html{ scroll-behavior:auto; } *{ transition:none !important; }
       }
     </style>
-      <meta name="description" content="金門鳥類資料科學互動儀表板：七個資料集即時串接、EDA、假設檢定與 APA 結果，即時重算。" />
+      <meta name="description" content="金門鳥類資料科學互動儀表板：十個資料集即時串接、EDA、假設檢定與 APA 結果，即時重算。" />
     <meta name="theme-color" content="#0e6b5c" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
@@ -281,7 +281,7 @@
     <div class="wrap">
       <header>
         <h1>金門鳥類資料科學互動儀表板</h1>
-        <p class="lede">串接七個資料集——<b>鳥種主檔（100 種）</b>、<b>棲地熱點紀錄（237 筆）</b>、<b>iNaturalist 近期鳥訊</b>、<b>站內社群回報（已審核通過）</b>、<b>金門即時天氣（CWA）</b>，以及<b>照片辨識模型訓練資料</b>與<b>語音辨識模型訓練資料</b>兩個模型彙總資料集（後兩者為訓練彙總快照，非即時 API）——調整任何篩選或參數，下方統計量、檢定結果、圖表、地圖點位、今日推薦、社群回報列表、模型資料統計與 APA 結果敘述都會<b>即時重算</b>。統計方法因觀測次數明顯右偏而採無母數檢定（Spearman、Kruskal–Wallis、Mann–Whitney U），與 JASP 正式分析使用同一套方法互相核對。</p>
+        <p class="lede">串接十個資料集——<b>鳥種主檔（100 種）</b>、<b>棲地熱點紀錄（237 筆）</b>、<b>iNaturalist 近期鳥訊</b>、<b>站內社群回報（已審核通過）</b>、<b>金門即時天氣（CWA）</b>， <b>照片辨識模型訓練資料</b>與<b>語音辨識模型訓練資料</b>兩個模型彙總資料集（訓練彙總快照），以及外部開放資料 <b>GBIF 全球出現紀錄</b>、<b>TBIA 臺灣生物多樣性資訊聯盟</b>與 <b>Open-Meteo 海洋／潮汐</b>——調整任何篩選或參數，下方統計量、檢定結果、圖表、地圖點位、今日推薦、社群回報列表、模型資料統計、外部資料對照與 APA 結果敘述都會<b>即時重算</b>。統計方法因觀測次數明顯右偏而採無母數檢定（Spearman、Kruskal–Wallis、Mann–Whitney U），與 JASP 正式分析使用同一套方法互相核對。</p>
         <div class="statusbar" role="status">
           <span class="pill live" id="srcPill"><span class="dot"></span><span id="srcPillText">資料載入中…</span></span>
           <span class="meta" id="srcMeta">正在連線正式 API…</span>
@@ -444,8 +444,51 @@
         </div>
       </section>
 
+      <section class="panel" aria-label="外部開放資料">
+        <div class="panel-head"><h2>外部開放資料（第八至第十資料集）</h2><span class="hint" id="extSrc">GBIF／TBIA／Open-Meteo 載入中…</span></div>
+        <div class="grid2">
+          <div>
+            <h3>GBIF 全球生物多樣性出現紀錄</h3>
+            <div class="kv" id="gbifStats" style="margin-top:10px;"></div>
+            <p class="caption">範圍為金門周邊經緯度矩形（118.18–118.58°E、24.33–24.58°N，含周邊海域與鄰近海岸），鳥綱（Aves）全部出現紀錄；以學名對應 GBIF 接受名後與主檔 100 種串接。GBIF 彙整 eBird、iNaturalist 等來源，與本站及其他資料集紀錄重疊，<b>筆數不可直接相加</b>，僅作跨來源對照。</p>
+          </div>
+          <div>
+            <h3>TBIA 臺灣生物多樣性資訊聯盟</h3>
+            <div class="kv" id="tbiaStats" style="margin-top:10px;"></div>
+            <p class="caption">範圍為金門縣行政區、鳥類出現紀錄（敏感物種座標經模糊化）。TBIA 公開 API 未開放瀏覽器跨域存取（無 CORS 許可），故本頁使用建置時擷取之快照；經本站 Worker 代理後可即時化。TBIA 與 GBIF 來源部分重疊，同樣不可直接相加。</p>
+          </div>
+        </div>
+        <div class="grid2" style="margin-top:16px;">
+          <div>
+            <h3>季節型態對照：本站各月觀測 vs GBIF 各月紀錄</h3>
+            <div class="chartbox" id="extMonthChart" style="margin-top:8px;"></div>
+            <p class="caption" id="extMonthCaption"></p>
+          </div>
+          <div>
+            <h3>Open-Meteo 海洋與潮汐（金門外海）</h3>
+            <div class="kv" id="tideStats" style="margin-top:10px;"></div>
+            <div class="chartbox" id="tideChart" style="margin-top:8px;"></div>
+            <p class="caption" id="tideCaption"></p>
+          </div>
+        </div>
+        <div style="margin-top:16px;">
+          <h3>跨來源紀錄量對照（目前篩選，依 GBIF 紀錄數排序前 10 名）</h3>
+          <table class="dtable" style="margin-top:6px;">
+            <thead><tr><th>鳥種</th><th>本站觀測次數</th><th>GBIF 紀錄</th><th>TBIA 紀錄</th></tr></thead>
+            <tbody id="extTopBody"></tbody>
+          </table>
+          <div class="tests tests3" id="extCorr" style="margin-top:12px;"></div>
+          <h3 style="margin:16px 0 8px;">外部資料對照 APA 敘述（即時生成）</h3>
+          <div class="apa-text" id="apaExt"></div>
+          <div style="margin-top:10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <button type="button" id="copyApaExtBtn">複製外部資料 APA 敘述</button>
+            <span id="copyMsgExt" style="font-size:13px; color:var(--good); font-weight:700;"></span>
+          </div>
+        </div>
+      </section>
+
       <section class="panel" aria-label="跨資料集檢視">
-        <div class="panel-head"><h2>跨資料集檢視</h2><span class="hint">鳥種 ↔ 熱點地點 ↔ iNaturalist 紀錄 ↔ 社群回報，以 slug 串接</span></div>
+        <div class="panel-head"><h2>跨資料集檢視</h2><span class="hint">鳥種 ↔ 熱點地點 ↔ iNaturalist 紀錄 ↔ 社群回報 ↔ GBIF／TBIA 紀錄，以 slug 與學名串接</span></div>
         <div class="grid3">
           <div>
             <label class="lab" for="spSearch" style="display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px;">鳥種清單（目前篩選結果，依觀測次數排序）</label>
@@ -521,12 +564,13 @@
           <li><b>變項定義</b>：出現月份數（present_month_count）為「主要出現月份」數，非所有有紀錄的月份；熱點豐度為等級標示而非系統性調查計數。</li>
           <li><b>資料品質</b>：熱點資料的 habitat_type 有 236／237 筆為空值，判定不可分析，僅作資料品質討論；iNaturalist 快照中有 4 筆物種不在 100 種名錄內、5 筆座標缺失（部分為敏感物種座標模糊化）。</li>
           <li><b>小樣本</b>：保育類 16 種、外來種 3 種，組間推論保守；相關與組間差異不構成因果。</li>
+          <li><b>外部開放資料的限制</b>：GBIF 範圍為金門周邊經緯度矩形（含海域與鄰近海岸）、TBIA 為金門縣行政區，兩者空間範圍與收錄來源不同，且彼此及與本站紀錄重疊（同源自 eBird、iNaturalist 等公民科學平台），筆數僅供跨來源對照、不可相加或直接比較絕對量；相關係數反映的是「各來源對物種常見程度的排序是否一致」，不等於族群量驗證。Open-Meteo 潮汐為模式推估（約 8 公里解析度），海岸精度有限，僅作賞鳥時段參考，非正式潮汐預報。TBIA 因無瀏覽器跨域許可，使用建置快照並標示擷取時間。</li>
           <li><b>模型資料集的限制</b>：照片與語音訓練彙總為物種層級快照（非即時 API），僅能做物種層級分析；語音錄音每種上限 15 筆，存在天花板截斷效應、壓縮物種間變異，涉及語音筆數的相關檢定力受限，未顯著結果應保守解讀；照片訓練量含遷移學習擴充影像（65 種、7,543 張），與金門在地影像在明細中分開呈現。</li>
         </ul>
       </section>
 
       <footer>
-        資料來源：<a href="https://kinmen-birds.pages.dev" target="_blank" rel="noopener">金門鳥類生態互動地圖</a>正式 API（鳥種主檔／棲地熱點／ iNaturalist 同步鳥訊／站內社群回報／金門天氣）；備援快照擷取於 2026-12-17 01:32（社群回報 01:42、天氣 01:30，Asia/Taipei），內容與擷取當下正式 API 及 JASP 分析用 CSV 一致。辨識模型資料（照片 v2 物種彙總／語音 Xeno-canto 彙總與 BirdNET benchmark）為研究者模型訓練彙總快照，建置時內嵌、非即時 API。統計量皆於瀏覽器端即時計算，未經伺服器處理。
+        資料來源：<a href="https://kinmen-birds.pages.dev" target="_blank" rel="noopener">金門鳥類生態互動地圖</a>正式 API（鳥種主檔／棲地熱點／ iNaturalist 同步鳥訊／站內社群回報／金門天氣）；備援快照擷取於 2026-12-17 01:32（社群回報 01:42、天氣 01:30，Asia/Taipei），內容與擷取當下正式 API 及 JASP 分析用 CSV 一致。辨識模型資料（照片 v2 物種彙總／語音 Xeno-canto 彙總與 BirdNET benchmark）為研究者模型訓練彙總快照。外部開放資料：GBIF（api.gbif.org，金門周邊矩形鳥綱紀錄）與 Open-Meteo 海洋 API（marine-api.open-meteo.com）於瀏覽器端即時抓取、失敗退回快照；TBIA（tbiadata.tw，金門縣鳥類紀錄）因無跨域許可使用建置快照，快照擷取於 2026-12-17 11:37（Asia/Taipei）。統計量皆於瀏覽器端即時計算，未經伺服器處理。
       </footer>
     </div>
 

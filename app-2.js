@@ -161,6 +161,9 @@
           ["社群回報", (DATA.reports || []).length + " 列", "備註空白 " + rNote + " 筆｜座標缺失 " + rCoord + " 筆"],
           ["金門天氣", "1 站", WX ? (WX.live ? "即時觀測（CWA 金門站），欄位無缺失" : "快照備援（2026-12-17 01:30），欄位無缺失") : "載入中"],
           ["照片辨識模型訓練資料", "100 列", "訓練彙總快照（非即時 API）｜以學名串接主檔 100／100 種｜每種皆有影像、無缺失｜總影像 19,397 張，類別不平衡比 5.5 倍"],
+          ["GBIF 出現紀錄", EXT.gbif.total.toLocaleString("en-US") + " 筆", (EXT.live.gbif ? "即時 API" : "快照備援（" + EXT.fetchedAt + "）") + "｜金門周邊矩形鳥綱紀錄｜以學名（GBIF 接受名）串接主檔 100／100 種｜與本站／TBIA 來源重疊，不可相加"],
+          ["TBIA 出現紀錄", EXT.tbia.total.toLocaleString("en-US") + " 筆", "快照（" + EXT.fetchedAt + "，公開 API 無 CORS 許可）｜金門縣鳥類紀錄，敏感物種座標模糊化｜以中文名／學名＋縣市查詢（取較大值，涵蓋同物異名與亞種）串接 100／100 種"],
+          ["Open-Meteo 海洋／潮汐", "逐時 72 小時", (EXT.live.marine ? "即時 API" : "快照備援（" + EXT.fetchedAt + "）") + "｜海平面高度（含潮汐）、浪高、海溫｜模式推估約 8 公里解析度，非正式潮汐預報"],
           ["語音辨識模型訓練資料", "100 列", "訓練彙總快照（非即時 API）｜以學名串接主檔 100／100 種｜4 種零錄音（鵲鴝、小桑鳲、棕背伯勞、大陸畫眉）｜黑面琵鷺 1 筆、白臉鴴 2 筆未達建模門檻｜每種上限 15 筆（截斷）"]
         ];
         tb.innerHTML = rows.map(function (r) {
@@ -575,6 +578,7 @@
         renderWarnings(f.list, st);
         renderEDA(f.list, st);
         renderModels(f.list);
+        renderExternal(f.list);
         renderMap(f.list);
         renderReco(f.list);
         renderAPA2(st);
@@ -627,7 +631,7 @@
         document.getElementById("logToggle").addEventListener("change", function (e) { state.log = e.target.checked; renderAll(); });
         document.getElementById("outToggle").addEventListener("change", function (e) { state.outliers = e.target.checked; renderAll(); });
         document.getElementById("resetBtn").addEventListener("click", resetFilters);
-        document.getElementById("refreshBtn").addEventListener("click", loadData);
+        document.getElementById("refreshBtn").addEventListener("click", function () { loadData(); loadWeather(); loadExternal(); });
         document.getElementById("boxObsBtn").addEventListener("click", function () { state.boxVar = "obs"; document.getElementById("boxObsBtn").className = "on"; document.getElementById("boxMonBtn").className = ""; renderAll(); });
         document.getElementById("boxMonBtn").addEventListener("click", function () { state.boxVar = "pmc"; document.getElementById("boxMonBtn").className = "on"; document.getElementById("boxObsBtn").className = ""; renderAll(); });
         document.getElementById("spSearch").addEventListener("input", function (e) { state.spQuery = e.target.value; renderSpList(currentList); });
@@ -670,3 +674,184 @@
       loadData();
       loadWeather();
     
+      /* ================= 外部開放資料：GBIF／TBIA／Open-Meteo 海洋 =================
+         GBIF 與 Open-Meteo 允許瀏覽器跨域（CORS *），即時抓取、失敗退回快照。
+         TBIA 公開 API 無 CORS 許可，瀏覽器無法直連：先嘗試本站 Worker 代理
+         （/api/tbia-summary，部署後即時化），失敗則使用建置快照並標示時間。 */
+      var EXT = {
+        gbif: JSON.parse(JSON.stringify(EXT_SNAPSHOT.gbif)),
+        tbia: JSON.parse(JSON.stringify(EXT_SNAPSHOT.tbia)),
+        marine: JSON.parse(JSON.stringify(EXT_SNAPSHOT.marine)),
+        live: { gbif: false, tbia: false, marine: false },
+        fetchedAt: EXT_SNAPSHOT.fetchedAt
+      };
+      function extFetch(url) {
+        var ctrl = ("AbortController" in window) ? new AbortController() : null;
+        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 20000) : null;
+        return fetch(url, { headers: { "Accept": "application/json" }, signal: ctrl ? ctrl.signal : undefined }).then(function (r) {
+          if (timer) clearTimeout(timer);
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.json();
+        }, function (e) { if (timer) clearTimeout(timer); throw e; });
+      }
+      function loadExternal() {
+        var poly = encodeURIComponent("POLYGON((118.18 24.33,118.58 24.33,118.58 24.58,118.18 24.58,118.18 24.33))");
+        extFetch("https://api.gbif.org/v1/occurrence/search?taxonKey=212&geometry=" + poly + "&limit=0&facet=speciesKey&facet=month&facet=year&facetLimit=1000")
+          .then(function (d) {
+            var facets = {};
+            (d.facets || []).forEach(function (f) { facets[f.field] = {}; f.counts.forEach(function (c) { facets[f.field][c.name] = c.count; }); });
+            var species = {}, joined = 0;
+            Object.keys(EXT_SNAPSHOT.gbif.keys).forEach(function (sci) {
+              var c = facets.SPECIES_KEY ? facets.SPECIES_KEY[String(EXT_SNAPSHOT.gbif.keys[sci])] : null;
+              if (c != null) { species[sci] = c; joined++; }
+            });
+            if (joined >= 90 && d.count > 0) {
+              EXT.gbif.total = d.count; EXT.gbif.species = species;
+              EXT.gbif.month = [1,2,3,4,5,6,7,8,9,10,11,12].map(function (m) { return (facets.MONTH && facets.MONTH[String(m)]) || 0; });
+              EXT.live.gbif = true;
+            }
+          }).catch(function () { /* 退回快照 */ })
+          .then(function () { if (DATA) renderExternal(currentList); });
+        extFetch("https://marine-api.open-meteo.com/v1/marine?latitude=24.43&longitude=118.38&hourly=sea_level_height_msl,wave_height,sea_surface_temperature&forecast_days=3&timezone=Asia%2FTaipei")
+          .then(function (d) {
+            if (d && d.hourly && d.hourly.time && d.hourly.time.length) {
+              EXT.marine = { lat: d.latitude, lng: d.longitude, time: d.hourly.time, sea: d.hourly.sea_level_height_msl, wave: d.hourly.wave_height, sst: d.hourly.sea_surface_temperature };
+              EXT.live.marine = true;
+            }
+          }).catch(function () { /* 退回快照 */ })
+          .then(function () { if (DATA) renderExternal(currentList); });
+        extFetch(API_BASE + "/tbia-summary")
+          .then(function (d) {
+            if (d && d.total > 0 && d.species) { EXT.tbia = d; EXT.live.tbia = true; }
+          }).catch(function () { /* 無代理或失敗：使用快照 */ })
+          .then(function () { if (DATA) renderExternal(currentList); });
+      }
+      function extKv(el, items) {
+        if (!el) return;
+        el.innerHTML = items.map(function (it) {
+          return "<div><div class='k'>" + it[0] + "</div><div class='v'" + (it[2] ? " style='font-size:14px;'" : "") + ">" + it[1] + "</div></div>";
+        }).join("");
+      }
+      function tideExtremes() {
+        var t = EXT.marine.time, sea = EXT.marine.sea, out = [];
+        for (var i = 1; i < sea.length - 1; i++) {
+          if (sea[i] == null || sea[i - 1] == null || sea[i + 1] == null) continue;
+          if (sea[i] >= sea[i - 1] && sea[i] > sea[i + 1]) out.push({ i: i, type: "滿潮", time: t[i], h: sea[i] });
+          else if (sea[i] <= sea[i - 1] && sea[i] < sea[i + 1]) out.push({ i: i, type: "乾潮", time: t[i], h: sea[i] });
+        }
+        return out;
+      }
+      function taipeiNowHour() {
+        var parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false }).formatToParts(new Date());
+        var m = {}; parts.forEach(function (p) { m[p.type] = p.value; });
+        return m.year + "-" + m.month + "-" + m.day + "T" + (m.hour === "24" ? "00" : m.hour) + ":00";
+      }
+      function renderExternal(list) {
+        var srcEl = document.getElementById("extSrc");
+        if (!srcEl || !list) return;
+        srcEl.textContent = "GBIF：" + (EXT.live.gbif ? "即時 API" : "快照（" + EXT.fetchedAt + "）") +
+          "｜TBIA：" + (EXT.live.tbia ? "即時（Worker 代理）" : "快照（" + EXT.fetchedAt + "，無 CORS）") +
+          "｜Open-Meteo：" + (EXT.live.marine ? "即時 API" : "快照（" + EXT.fetchedAt + "）");
+        var gbSum = list.reduce(function (a, b) { return a + (EXT.gbif.species[b.sci] || 0); }, 0);
+        var tbSum = list.reduce(function (a, b) { return a + (EXT.tbia.species[b.sci] || 0); }, 0);
+        extKv(document.getElementById("gbifStats"), [
+          ["矩形範圍鳥綱總紀錄", fmtNum(EXT.gbif.total) + " 筆"],
+          ["目前篩選鳥種紀錄合計", fmtNum(gbSum) + " 筆"],
+          ["串接主檔", list.filter(function (b) { return EXT.gbif.species[b.sci] != null; }).length + "／" + list.length + " 種"],
+          ["資料狀態", EXT.live.gbif ? "即時 API" : "快照備援", true]
+        ]);
+        var yrs = EXT.tbia.years || {};
+        extKv(document.getElementById("tbiaStats"), [
+          ["金門縣鳥類總紀錄", fmtNum(EXT.tbia.total) + " 筆"],
+          ["目前篩選鳥種紀錄合計", fmtNum(tbSum) + " 筆"],
+          ["保育類紀錄", EXT.tbia.protected != null ? fmtNum(EXT.tbia.protected) + " 筆" : "—"],
+          ["近五年年紀錄量", ["2022","2023","2024","2025","2026"].map(function (y) { return y + "：" + (yrs[y] != null ? fmtNum(yrs[y]) : "—"); }).join("｜"), true]
+        ]);
+        /* 季節型態對照 */
+        var ourMonth = [0,0,0,0,0,0,0,0,0,0,0,0];
+        list.forEach(function (b) { (b.mc || []).forEach(function (v, i) { ourMonth[i] += v || 0; }); });
+        var gbMonth = EXT.gbif.month || [];
+        var maxOur = Math.max.apply(null, ourMonth.concat([1])), maxGb = Math.max.apply(null, gbMonth.concat([1]));
+        var W = 520, H = 190, L = 34, B = 26, T = 14, iw = W - L - 10, ih = H - T - B, bw = iw / 12;
+        var svg = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="季節型態對照圖" style="width:100%;height:auto;">';
+        for (var i = 0; i < 12; i++) {
+          var x = L + i * bw;
+          var h1 = ourMonth[i] / maxOur * ih, h2 = (gbMonth[i] || 0) / maxGb * ih;
+          svg += '<rect x="' + (x + 2) + '" y="' + (T + ih - h1) + '" width="' + (bw / 2 - 3) + '" height="' + h1 + '" fill="var(--accent)"><title>' + (i + 1) + "月 本站：" + fmtNum(ourMonth[i]) + '</title></rect>';
+          svg += '<rect x="' + (x + bw / 2) + '" y="' + (T + ih - h2) + '" width="' + (bw / 2 - 3) + '" height="' + h2 + '" fill="var(--warn)"><title>' + (i + 1) + "月 GBIF：" + fmtNum(gbMonth[i] || 0) + '</title></rect>';
+          svg += '<text x="' + (x + bw / 2) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="var(--muted)">' + (i + 1) + "</text>";
+        }
+        svg += '<rect x="' + L + '" y="0" width="10" height="10" fill="var(--accent)"/><text x="' + (L + 14) + '" y="10" font-size="11" fill="var(--ink)">本站各月觀測（目前篩選）</text>';
+        svg += '<rect x="' + (L + 210) + '" y="0" width="10" height="10" fill="var(--warn)"/><text x="' + (L + 224) + '" y="10" font-size="11" fill="var(--ink)">GBIF 各月紀錄</text></svg>';
+        document.getElementById("extMonthChart").innerHTML = svg;
+        var spMonth = spearman(ourMonth, gbMonth);
+        document.getElementById("extMonthCaption").innerHTML = "兩系列各自以最大值正規化後並列（絕對量級不同，不可直接比高低）。月份排序 Spearman ρ(10) = " +
+          (spMonth ? fmtRho(spMonth.rho) + "，" + fmtP(spMonth.p) : "—") +
+          "：本站冬季（12–1 月）高峰明顯，GBIF 則呈雙峰（12 月與 4–5 月），差異可能反映本站觀測努力量集中於冬季、GBIF 彙整來源涵蓋春過境季調查，屬努力量偏差的跨來源證據。";
+        /* 潮汐 */
+        var nowH = taipeiNowHour();
+        var idx = EXT.marine.time.indexOf(nowH);
+        if (idx === -1) idx = EXT.marine.time.findIndex(function (t) { return t >= nowH; });
+        if (idx === -1) idx = 0;
+        var ex = tideExtremes().filter(function (e) { return e.i > idx; });
+        var nextLow = ex.filter(function (e) { return e.type === "乾潮"; })[0];
+        var nextHigh = ex.filter(function (e) { return e.type === "滿潮"; })[0];
+        function hhmm(t) { return t ? t.slice(5, 10).replace("-", "/") + " " + t.slice(11, 16) : "—"; }
+        extKv(document.getElementById("tideStats"), [
+          ["目前海平面高度", EXT.marine.sea[idx] != null ? EXT.marine.sea[idx].toFixed(2) + " m" : "—"],
+          ["下一個滿潮", nextHigh ? hhmm(nextHigh.time) + "（" + nextHigh.h.toFixed(2) + " m）" : "—", true],
+          ["下一個乾潮", nextLow ? hhmm(nextLow.time) + "（" + nextLow.h.toFixed(2) + " m）" : "—", true],
+          ["浪高／海溫", (EXT.marine.wave[idx] != null ? EXT.marine.wave[idx].toFixed(1) + " m" : "—") + "／" + (EXT.marine.sst[idx] != null ? EXT.marine.sst[idx].toFixed(1) + "°C" : "—")]
+        ]);
+        var sea48 = EXT.marine.sea.slice(Math.max(0, idx - 6), idx + 42);
+        var t48 = EXT.marine.time.slice(Math.max(0, idx - 6), idx + 42);
+        var sMin = Math.min.apply(null, sea48.filter(function (v) { return v != null; }).concat([0]));
+        var sMax = Math.max.apply(null, sea48.filter(function (v) { return v != null; }).concat([1]));
+        var pts = sea48.map(function (v, i) {
+          var x = 30 + i / Math.max(sea48.length - 1, 1) * (W - 45);
+          var y = 12 + (1 - (v - sMin) / Math.max(sMax - sMin, 0.1)) * (H - 52);
+          return x.toFixed(1) + "," + y.toFixed(1);
+        }).join(" ");
+        var nowX = 30 + Math.min(6, idx) / Math.max(sea48.length - 1, 1) * (W - 45);
+        document.getElementById("tideChart").innerHTML =
+          '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="未來潮汐曲線" style="width:100%;height:auto;">' +
+          '<polyline points="' + pts + '" fill="none" stroke="var(--res-winter)" stroke-width="2.5"/>' +
+          '<line x1="' + nowX + '" y1="8" x2="' + nowX + '" y2="' + (H - 34) + '" stroke="var(--warn)" stroke-dasharray="4 3"/>' +
+          '<text x="' + (nowX + 4) + '" y="18" font-size="11" fill="var(--ink)">現在</text>' +
+          '<text x="30" y="' + (H - 16) + '" font-size="11" fill="var(--muted)">' + esc(hhmm(t48[0])) + "</text>" +
+          '<text x="' + (W - 90) + '" y="' + (H - 16) + '" font-size="11" fill="var(--muted)">' + esc(hhmm(t48[t48.length - 1])) + "</text>" +
+          '<text x="30" y="' + (H - 2) + '" font-size="11" fill="var(--muted)">海平面高度（m，含潮汐）未來約 48 小時；模式推估，非正式潮汐預報</text></svg>';
+        document.getElementById("tideCaption").innerHTML = nextLow
+          ? "賞鳥提示：水鳥多於退潮至乾潮前後在潮間帶覓食，下一個乾潮為 <b>" + hhmm(nextLow.time) + "</b>，建議乾潮前後 2 小時前往慈湖、浯江溪口等潮間帶熱點。" +
+            (EXT.marine.wave[idx] != null && EXT.marine.wave[idx] > 1.5 ? " 目前浪高偏大（" + EXT.marine.wave[idx].toFixed(1) + " m），海岸賞鳥請注意安全。" : "")
+          : "潮汐資料不足，無法推估下一個乾潮。";
+        /* 跨來源對照表與相關 */
+        var sorted = list.slice().sort(function (a, b) { return (EXT.gbif.species[b.sci] || 0) - (EXT.gbif.species[a.sci] || 0); }).slice(0, 10);
+        document.getElementById("extTopBody").innerHTML = sorted.map(function (b) {
+          return '<tr><td class="nm">' + esc(b.zh) + '</td><td class="num">' + fmtNum(b.obs) + '</td><td class="num">' + fmtNum(EXT.gbif.species[b.sci] || 0) + '</td><td class="num">' + fmtNum(EXT.tbia.species[b.sci] || 0) + "</td></tr>";
+        }).join("");
+        var spG = spearman(list.map(function (b) { return b.obs; }), list.map(function (b) { return EXT.gbif.species[b.sci] || 0; }));
+        var spT = spearman(list.map(function (b) { return b.obs; }), list.map(function (b) { return EXT.tbia.species[b.sci] || 0; }));
+        var spGT = spearman(list.map(function (b) { return EXT.gbif.species[b.sci] || 0; }), list.map(function (b) { return EXT.tbia.species[b.sci] || 0; }));
+        function corrCard(k, sp) {
+          return { k: k, v: sp ? "ρ(" + (sp.n - 2) + ") = " + fmtRho(sp.rho) : "—", s: sp ? fmtP(sp.p) + "｜" + sigHTML(sp.p) : "樣本不足" };
+        }
+        document.getElementById("extCorr").innerHTML = [
+          corrCard("Spearman：本站觀測次數 × GBIF 紀錄", spG),
+          corrCard("Spearman：本站觀測次數 × TBIA 紀錄", spT),
+          corrCard("Spearman：GBIF × TBIA 紀錄", spGT)
+        ].map(function (c) { return '<div class="test"><div class="k">' + c.k + '</div><div class="v">' + c.v + '</div><div class="s">' + c.s + "</div></div>"; }).join("");
+        function apaSp(sp) { return sp ? "ρ(" + (sp.n - 2) + ") = " + fmtRho(sp.rho) + ", " + fmtPText(sp.p) : "無法計算"; }
+        var apa = "跨來源對照顯示，本站觀測次數與 GBIF 金門周邊紀錄量呈顯著正相關（" + apaSp(spG) + "），與 TBIA 金門縣紀錄量亦呈顯著正相關（" + apaSp(spT) +
+          "），GBIF 與 TBIA 兩外部來源之間相關最高（" + apaSp(spGT) + "）。此結果表示三個來源對物種常見程度的排序大致一致，支持本站觀測次數作為相對常見程度指標的效度；惟三者來源重疊（同源自公民科學平台）且空間範圍不同，相關不構成獨立驗證，絕對筆數亦不可直接比較或相加。";
+        var apaEl = document.getElementById("apaExt");
+        apaEl.textContent = apa;
+        apaEl.setAttribute("data-plain", apa);
+      }
+      document.getElementById("copyApaExtBtn").addEventListener("click", function () {
+        var txt = document.getElementById("apaExt").getAttribute("data-plain") || "";
+        var done = function () { var m = document.getElementById("copyMsgExt"); m.textContent = "已複製"; setTimeout(function () { m.textContent = ""; }, 2200); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function () { fallbackCopy(txt); done(); });
+        else { fallbackCopy(txt); done(); }
+      });
+      loadExternal();

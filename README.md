@@ -8,7 +8,7 @@ https://dong-huiyun.github.io/kinmen-birds-data-science-pwa/
 
 ## 內容
 
-- 七個資料集：birds／sightings／iNaturalist／reports／weather 五個即時 API，加上照片模型與語音模型彙總
+- 十個資料集：birds／sightings／iNaturalist／reports／weather 五個即時 API、照片與語音模型彙總，加上外部開放資料 GBIF（即時）、Open-Meteo 海洋／潮汐（即時）與 TBIA（快照，公開 API 無 CORS；經 Worker 代理 /api/tbia-summary 可即時化）
 - EDA 資料品質面板、篩選即時重算檢定、自動 APA 敘述、匯出篩選 CSV 給 JASP
 - 地圖為三色圓點座標投影（熱點／社群回報／iNaturalist）
 

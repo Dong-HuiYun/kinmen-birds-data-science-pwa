@@ -701,7 +701,10 @@
           "<div><div class='k'>出現月份</div><div class='v' style='font-size:14px;'>" + b.pm.join("、") + " 月</div></div>" +
           "<div><div class='k'>熱點地點數</div><div class='v'>" + spots.length + " 處</div></div>" +
           "<div><div class='k'>近期 iNat 紀錄</div><div class='v'>" + inats.length + " 筆</div></div>" +
-          "<div><div class='k'>站內社群回報</div><div class='v'>" + reps.length + " 筆</div></div></div>";
+          "<div><div class='k'>站內社群回報</div><div class='v'>" + reps.length + " 筆</div></div>" +
+          (typeof EXT !== "undefined" && EXT.gbif.species[b.sci] != null ? "<div><div class='k'>GBIF 紀錄（周邊矩形）</div><div class='v'>" + fmtNum(EXT.gbif.species[b.sci]) + " 筆</div></div>" : "") +
+          (typeof EXT !== "undefined" && EXT.tbia.species[b.sci] != null ? "<div><div class='k'>TBIA 紀錄（金門縣）</div><div class='v'>" + fmtNum(EXT.tbia.species[b.sci]) + " 筆</div></div>" : "") +
+          "</div>";
         var mp = photoOf(b), ma = audioOf(b);
         if (mp || ma) {
           s += "<h3 style='font-size:15px; margin-top:14px;'>辨識模型訓練資料（彙總快照）</h3><div class='kv'>";
