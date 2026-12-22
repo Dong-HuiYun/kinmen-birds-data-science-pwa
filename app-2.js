@@ -24,13 +24,13 @@
             return d ? RES_ZH[r] + " Mdn = " + d.med : null;
           }).filter(Boolean).join("、");
           var sig = st.kwMon.p < 0.05;
-          out.push(sent("Kruskal–Wallis 檢定顯示，不同居留型態鳥種的主要出現月份數" + (sig ? "有" : "未達") + "顯著差異，<i>H</i>(" + st.kwMon.df + ") = " + fmt2(st.kwMon.H) + "，" + fmtP(st.kwMon.p) + "，ε² = " + fmtRho(st.kwMon.eps2) + "（" + esc(meds) + "）。",
-            "Kruskal–Wallis 檢定顯示，不同居留型態鳥種的主要出現月份數" + (sig ? "有" : "未達") + "顯著差異，H(" + st.kwMon.df + ") = " + fmt2(st.kwMon.H) + "，" + fmtPText(st.kwMon.p) + "，ε² = " + fmtRho(st.kwMon.eps2) + "（" + meds + "）。"));
+          out.push(sent("Kruskal–Wallis 檢定顯示，不同居留型態鳥種的主要出現月份數" + (sig ? "有" : "未達") + "顯著差異，<i>H</i>(" + st.kwMon.df + ") = " + fmt2(st.kwMon.H) + "，" + fmtP(st.kwMon.p) + "，ε² = " + fmtRho(st.kwMon.eps2) + fmtCI(st.kwMon.eps2CI) + "（" + esc(meds) + "）。",
+            "Kruskal–Wallis 檢定顯示，不同居留型態鳥種的主要出現月份數" + (sig ? "有" : "未達") + "顯著差異，H(" + st.kwMon.df + ") = " + fmt2(st.kwMon.H) + "，" + fmtPText(st.kwMon.p) + "，ε² = " + fmtRho(st.kwMon.eps2) + fmtCI(st.kwMon.eps2CI) + "（" + meds + "）。"));
         } else out.push("Kruskal–Wallis 檢定（出現月份數）：目前篩選下樣本不足，無法計算。");
         if (st.kwObs) {
           var sig2 = st.kwObs.p < 0.05;
-          out.push(sent("觀測次數在不同居留型態間" + (sig2 ? "有" : "未達") + "顯著差異，<i>H</i>(" + st.kwObs.df + ") = " + fmt2(st.kwObs.H) + "，" + fmtP(st.kwObs.p) + "，ε² = " + fmtRho(st.kwObs.eps2) + "。",
-            "觀測次數在不同居留型態間" + (sig2 ? "有" : "未達") + "顯著差異，H(" + st.kwObs.df + ") = " + fmt2(st.kwObs.H) + "，" + fmtPText(st.kwObs.p) + "，ε² = " + fmtRho(st.kwObs.eps2) + "。"));
+          out.push(sent("觀測次數在不同居留型態間" + (sig2 ? "有" : "未達") + "顯著差異，<i>H</i>(" + st.kwObs.df + ") = " + fmt2(st.kwObs.H) + "，" + fmtP(st.kwObs.p) + "，ε² = " + fmtRho(st.kwObs.eps2) + fmtCI(st.kwObs.eps2CI) + "。",
+            "觀測次數在不同居留型態間" + (sig2 ? "有" : "未達") + "顯著差異，H(" + st.kwObs.df + ") = " + fmt2(st.kwObs.H) + "，" + fmtPText(st.kwObs.p) + "，ε² = " + fmtRho(st.kwObs.eps2) + fmtCI(st.kwObs.eps2CI) + "。"));
         }
         if (st.sp) {
           var sig3 = st.sp.p < 0.05, dir = st.sp.rho >= 0 ? "正" : "負";
@@ -40,8 +40,8 @@
         } else out.push("Spearman 相關：目前篩選下樣本不足，無法計算。");
         if (st.mwDetail) {
           var sig4 = st.mwDetail.mw.p < 0.05;
-          out.push(sent("Mann–Whitney <i>U</i> 檢定顯示，保育類（<i>n</i> = " + st.mwDetail.mw.n1 + "，<i>Mdn</i> = " + st.mwDetail.protD.med + "）與非保育類（<i>n</i> = " + st.mwDetail.mw.n2 + "，<i>Mdn</i> = " + st.mwDetail.unprotD.med + "）的觀測次數" + (sig4 ? "有" : "無") + "顯著差異，<i>U</i> = " + fmt2(st.mwDetail.mw.U) + "，" + fmtP(st.mwDetail.mw.p) + "，rank-biserial <i>r</i> = " + fmtRho(st.mwDetail.mw.rbc) + "。",
-            "Mann–Whitney U 檢定顯示，保育類（n = " + st.mwDetail.mw.n1 + "，Mdn = " + st.mwDetail.protD.med + "）與非保育類（n = " + st.mwDetail.mw.n2 + "，Mdn = " + st.mwDetail.unprotD.med + "）的觀測次數" + (sig4 ? "有" : "無") + "顯著差異，U = " + fmt2(st.mwDetail.mw.U) + "，" + fmtPText(st.mwDetail.mw.p) + "，rank-biserial r = " + fmtRho(st.mwDetail.mw.rbc) + "。"));
+          out.push(sent("Mann–Whitney <i>U</i> 檢定顯示，保育類（<i>n</i> = " + st.mwDetail.mw.n1 + "，<i>Mdn</i> = " + st.mwDetail.protD.med + "）與非保育類（<i>n</i> = " + st.mwDetail.mw.n2 + "，<i>Mdn</i> = " + st.mwDetail.unprotD.med + "）的觀測次數" + (sig4 ? "有" : "無") + "顯著差異，<i>U</i> = " + fmt2(st.mwDetail.mw.U) + "，" + fmtP(st.mwDetail.mw.p) + "，rank-biserial <i>r</i> = " + fmtRho(st.mwDetail.mw.rbc) + fmtCI(st.mwDetail.mw.rbcCI) + "。",
+            "Mann–Whitney U 檢定顯示，保育類（n = " + st.mwDetail.mw.n1 + "，Mdn = " + st.mwDetail.protD.med + "）與非保育類（n = " + st.mwDetail.mw.n2 + "，Mdn = " + st.mwDetail.unprotD.med + "）的觀測次數" + (sig4 ? "有" : "無") + "顯著差異，U = " + fmt2(st.mwDetail.mw.U) + "，" + fmtPText(st.mwDetail.mw.p) + "，rank-biserial r = " + fmtRho(st.mwDetail.mw.rbc) + fmtCI(st.mwDetail.mw.rbcCI) + "。"));
         } else out.push("Mann–Whitney U 檢定：目前篩選下保育類或非保育類樣本不足，無法計算。");
         el.innerHTML = out.join(" ");
         el.setAttribute("data-plain", plain.join(" "));
@@ -104,7 +104,7 @@
         var cards = [];
         if (st.chi) {
           var c = st.chi;
-          cards.push({ k: "卡方檢定：居留型態 × 豐度二分（熱點紀錄層級）", v: "χ²(" + c.df + ", <i>N</i> = " + c.N + ") = " + fmt2(c.chi), s: fmtP(c.p) + "，Cramér's <i>V</i> = " + fmtRho(c.V) + "｜最小期望次數 = " + c.minE.toFixed(2) + (c.minE < 5 ? ' <span class="sig" style="color:var(--warn);">（&lt; 5，假設不成立，見上方警告）</span>' : "") + "｜" + sigHTML(c.p) });
+          cards.push({ k: "卡方檢定：居留型態 × 豐度二分（熱點紀錄層級）", v: "χ²(" + c.df + ", <i>N</i> = " + c.N + ") = " + fmt2(c.chi), s: fmtP(c.p) + "，Cramér's <i>V</i> = " + fmtRho(c.V) + fmtCI(c.VCI) + "｜最小期望次數 = " + c.minE.toFixed(2) + (c.minE < 5 ? ' <span class="sig" style="color:var(--warn);">（&lt; 5，假設不成立，見上方警告）</span>' : "") + "｜" + sigHTML(c.p) });
         } else cards.push({ k: "卡方檢定：居留型態 × 豐度二分（熱點紀錄層級）", v: '<span class="na">無法計算</span>', s: "目前篩選下熱點紀錄不足或類別無變異" });
         if (st.reg) {
           var r = st.reg;
@@ -326,8 +326,8 @@
           var c = st.chi;
           var warnH = c.minE < 5 ? "惟最小期望次數為 " + c.minE.toFixed(2) + "（&lt; 5），卡方近似可能不準確，結果應保守詮釋，並建議合併類別後重驗。" : "";
           var warnT = c.minE < 5 ? "惟最小期望次數為 " + c.minE.toFixed(2) + "（< 5），卡方近似可能不準確，結果應保守詮釋，並建議合併類別後重驗。" : "";
-          out.push("卡方獨立性檢定顯示，居留型態與熱點豐度等級（二分：rare／uncommon 為低、common／abundant 為高）之間" + (c.p < 0.05 ? "有" : "無") + "顯著相關，χ²(" + c.df + ", <i>N</i> = " + c.N + ") = " + fmt2(c.chi) + "，" + fmtP(c.p) + "，Cramér's <i>V</i> = " + fmtRho(c.V) + "。" + warnH);
-          plain.push("卡方獨立性檢定顯示，居留型態與熱點豐度等級（二分：rare／uncommon 為低、common／abundant 為高）之間" + (c.p < 0.05 ? "有" : "無") + "顯著相關，χ²(" + c.df + ", N = " + c.N + ") = " + fmt2(c.chi) + "，" + fmtPText(c.p) + "，Cramér's V = " + fmtRho(c.V) + "。" + warnT);
+          out.push("卡方獨立性檢定顯示，居留型態與熱點豐度等級（二分：rare／uncommon 為低、common／abundant 為高）之間" + (c.p < 0.05 ? "有" : "無") + "顯著相關，χ²(" + c.df + ", <i>N</i> = " + c.N + ") = " + fmt2(c.chi) + "，" + fmtP(c.p) + "，Cramér's <i>V</i> = " + fmtRho(c.V) + fmtCI(c.VCI) + "。" + warnH);
+          plain.push("卡方獨立性檢定顯示，居留型態與熱點豐度等級（二分：rare／uncommon 為低、common／abundant 為高）之間" + (c.p < 0.05 ? "有" : "無") + "顯著相關，χ²(" + c.df + ", N = " + c.N + ") = " + fmt2(c.chi) + "，" + fmtPText(c.p) + "，Cramér's V = " + fmtRho(c.V) + fmtCI(c.VCI) + "。" + warnT);
         } else { out.push("卡方檢定：目前篩選下熱點紀錄不足或類別無變異，無法計算。"); plain.push("卡方檢定：目前篩選下熱點紀錄不足或類別無變異，無法計算。"); }
         if (st.reg) {
           var r = st.reg, mult = Math.pow(10, r.b).toFixed(2);

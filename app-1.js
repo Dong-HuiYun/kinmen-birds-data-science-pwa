@@ -144,6 +144,53 @@
         return { U: U, p: p, rbc: rbc, n1: n1, n2: n2, z: z };
       }
 
+
+      /* 效應量 bootstrap 95% CI（百分位法，2000 次，固定種子可重現） */
+      function mulberry32(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+      function bootCI(estimates) {
+        var v = estimates.filter(function (x) { return x !== null && isFinite(x); }).sort(function (x, y) { return x - y; });
+        if (v.length < 100) return null;
+        return [v[Math.floor(0.025 * v.length)], v[Math.min(v.length - 1, Math.floor(0.975 * v.length))]];
+      }
+      function resample(vals, rnd) { var out = []; for (var i = 0; i < vals.length; i++) out.push(vals[Math.floor(rnd() * vals.length)]); return out; }
+      function kwEps2CI(groups) {
+        var gs = groups.filter(function (g) { return g.vals.length > 0; });
+        if (gs.length < 2) return null;
+        var rnd = mulberry32(20261222), est = [];
+        for (var i = 0; i < 2000; i++) {
+          var r = kruskalWallis(gs.map(function (g) { return { key: g.key, vals: resample(g.vals, rnd) }; }));
+          est.push(r ? Math.max(0, r.eps2) : null);
+        }
+        return bootCI(est);
+      }
+      function mwRbcCI(a, b) {
+        if (a.length < 2 || b.length < 2) return null;
+        var rnd = mulberry32(20261223), est = [];
+        for (var i = 0; i < 2000; i++) {
+          var r = mannWhitney(resample(a, rnd), resample(b, rnd));
+          est.push(r ? r.rbc : null);
+        }
+        return bootCI(est);
+      }
+      function chiVCI(chi) {
+        if (!chi || !chi.rows) return null;
+        var cells = [];
+        chi.rows.forEach(function (r, ri) { for (var i = 0; i < r.low; i++) cells.push([ri, 0]); for (var j = 0; j < r.high; j++) cells.push([ri, 1]); });
+        var rnd = mulberry32(20261224), est = [], N = cells.length;
+        for (var b = 0; b < 2000; b++) {
+          var rows = chi.rows.map(function () { return { low: 0, high: 0 }; });
+          for (var i = 0; i < N; i++) { var c = cells[Math.floor(rnd() * N)]; if (c[1] === 0) rows[c[0]].low++; else rows[c[0]].high++; }
+          var colLow = rows.reduce(function (s, r) { return s + r.low; }, 0), colHigh = N - colLow;
+          if (colLow === 0 || colHigh === 0) { est.push(null); continue; }
+          var x2 = 0, ok = true;
+          rows.forEach(function (r) { var rt = r.low + r.high; if (rt === 0) { ok = false; return; }
+            [[r.low, colLow], [r.high, colHigh]].forEach(function (cell) { var e = rt * cell[1] / N; x2 += (cell[0] - e) * (cell[0] - e) / e; }); });
+          est.push(ok ? Math.sqrt(x2 / N) : null);
+        }
+        return bootCI(est);
+      }
+      function fmtCI(ci) { return ci ? "，95% CI [" + fmtRho(ci[0]) + ", " + fmtRho(ci[1]) + "]" : ""; }
+
       /* ================= 新增統計：Shapiro–Wilk／偏態／卡方／迴歸 ================= */
       /* Acklam 反常態分位數（精度約 1e-9） */
       function normQuantile(p) {
@@ -468,14 +515,17 @@
           });
         }
         var kwMon = kruskalWallis(groups("pmc"));
+        if (kwMon) kwMon.eps2CI = kwEps2CI(groups("pmc"));
         var kwObs = kruskalWallis(groups("obs"));
+        if (kwObs) kwObs.eps2CI = kwEps2CI(groups("obs"));
         var prot = list.filter(function (b) { return b.ps === "protected"; });
         var unprot = list.filter(function (b) { return b.ps !== "protected"; });
         var mw = mannWhitney(prot.map(function (b) { return b.obs; }), unprot.map(function (b) { return b.obs; }));
+        if (mw) mw.rbcCI = mwRbcCI(prot.map(function (b) { return b.obs; }), unprot.map(function (b) { return b.obs; }));
         var mwDetail = mw ? { mw: mw, protD: describe(prot.map(function (b) { return b.obs; })), unprotD: describe(unprot.map(function (b) { return b.obs; })) } : null;
         var obsVals = list.map(function (b) { return b.obs; });
         return { obsD: obsD, monD: monD, sp: sp, kwMon: kwMon, kwObs: kwObs, mwDetail: mwDetail,
-          chi: chiSquareAbundance(list), reg: logRegression(list),
+          chi: (function () { var c = chiSquareAbundance(list); if (c) c.VCI = chiVCI(c); return c; })(), reg: logRegression(list),
           sw: list.length >= 3 ? shapiroWilk(obsVals) : null, skew: skewness(obsVals) };
       }
 
@@ -502,13 +552,13 @@
           return '<div class="stat"><div class="k">' + c.k + '</div><div class="v">' + c.v + '</div><div class="s">' + c.s + "</div></div>";
         }).join("");
         var tests = [];
-        if (st.kwMon) tests.push({ k: "Kruskal–Wallis：出現月份數 × 居留型態", v: "<i>H</i>(" + st.kwMon.df + ") = " + fmt2(st.kwMon.H), s: fmtP(st.kwMon.p) + "，ε² = " + fmtRho(st.kwMon.eps2) + "｜" + sigHTML(st.kwMon.p) });
+        if (st.kwMon) tests.push({ k: "Kruskal–Wallis：出現月份數 × 居留型態", v: "<i>H</i>(" + st.kwMon.df + ") = " + fmt2(st.kwMon.H), s: fmtP(st.kwMon.p) + "，ε² = " + fmtRho(st.kwMon.eps2) + fmtCI(st.kwMon.eps2CI) + "｜" + sigHTML(st.kwMon.p) });
         else tests.push({ k: "Kruskal–Wallis：出現月份數 × 居留型態", v: '<span class="na">無法計算</span>', s: "需至少 2 個居留型態組且總樣本 ≥ 8" });
-        if (st.kwObs) tests.push({ k: "Kruskal–Wallis：觀測次數 × 居留型態", v: "<i>H</i>(" + st.kwObs.df + ") = " + fmt2(st.kwObs.H), s: fmtP(st.kwObs.p) + "，ε² = " + fmtRho(st.kwObs.eps2) + "｜" + sigHTML(st.kwObs.p) });
+        if (st.kwObs) tests.push({ k: "Kruskal–Wallis：觀測次數 × 居留型態", v: "<i>H</i>(" + st.kwObs.df + ") = " + fmt2(st.kwObs.H), s: fmtP(st.kwObs.p) + "，ε² = " + fmtRho(st.kwObs.eps2) + fmtCI(st.kwObs.eps2CI) + "｜" + sigHTML(st.kwObs.p) });
         else tests.push({ k: "Kruskal–Wallis：觀測次數 × 居留型態", v: '<span class="na">無法計算</span>', s: "需至少 2 個居留型態組且總樣本 ≥ 8" });
         if (st.sp) tests.push({ k: "Spearman 相關：出現月份數 × 觀測次數", v: "ρ(" + (st.sp.n - 2) + ") = " + fmtRho(st.sp.rho), s: fmtP(st.sp.p) + "｜" + sigHTML(st.sp.p) });
         else tests.push({ k: "Spearman 相關：出現月份數 × 觀測次數", v: '<span class="na">無法計算</span>', s: "樣本不足（需 n ≥ 4）或變項無變異" });
-        if (st.mwDetail) tests.push({ k: "Mann–Whitney U：保育類 vs 非保育類（觀測次數）", v: "<i>U</i> = " + fmt2(st.mwDetail.mw.U), s: fmtP(st.mwDetail.mw.p) + "，rank-biserial <i>r</i> = " + fmtRho(st.mwDetail.mw.rbc) + "｜" + sigHTML(st.mwDetail.mw.p) });
+        if (st.mwDetail) tests.push({ k: "Mann–Whitney U：保育類 vs 非保育類（觀測次數）", v: "<i>U</i> = " + fmt2(st.mwDetail.mw.U), s: fmtP(st.mwDetail.mw.p) + "，rank-biserial <i>r</i> = " + fmtRho(st.mwDetail.mw.rbc) + fmtCI(st.mwDetail.mw.rbcCI) + "｜" + sigHTML(st.mwDetail.mw.p) });
         else tests.push({ k: "Mann–Whitney U：保育類 vs 非保育類（觀測次數）", v: '<span class="na">無法計算</span>', s: "保育類與非保育類需各至少 2 種（目前篩選可能只剩單一組）" });
         document.getElementById("testCards").innerHTML = tests.map(function (c) {
           return '<div class="test"><div class="k">' + c.k + '</div><div class="v">' + c.v + '</div><div class="s">' + c.s + "</div></div>";
