@@ -723,9 +723,15 @@
             }
           }).catch(function () { /* 退回快照 */ })
           .then(function () { if (DATA) renderExternal(currentList); });
-        extFetch(API_BASE + "/tbia-summary")
-          .then(function (d) {
-            if (d && d.total > 0 && d.species) { EXT.tbia = d; EXT.live.tbia = true; }
+        Promise.all([0, 1, 2, 3, 4, 5].map(function (p) { return extFetch(API_BASE + "/tbia-summary?part=" + p); }))
+          .then(function (parts) {
+            var merged = { species: {} };
+            parts.forEach(function (d) {
+              if (!d) return;
+              if (d.species) Object.keys(d.species).forEach(function (k) { merged.species[k] = d.species[k]; });
+              if (d.total) { merged.total = d.total; merged.protected = d.protected; merged.years = d.years; merged.fetchedAt = d.fetchedAt; }
+            });
+            if (merged.total > 0 && Object.keys(merged.species).length >= 90) { EXT.tbia = merged; EXT.live.tbia = true; }
           }).catch(function () { /* 無代理或失敗：使用快照 */ })
           .then(function () { if (DATA) renderExternal(currentList); });
       }
