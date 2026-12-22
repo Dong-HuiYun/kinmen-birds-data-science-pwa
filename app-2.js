@@ -850,9 +850,114 @@
           corrCard("Spearman：本站觀測次數 × TBIA 紀錄", spT),
           corrCard("Spearman：GBIF × TBIA 紀錄", spGT)
         ].map(function (c) { return '<div class="test"><div class="k">' + c.k + '</div><div class="v">' + c.v + '</div><div class="s">' + c.s + "</div></div>"; }).join("");
+        /* ===== 跨資料來源進階分析（六項） ===== */
+        (function crossAnalysis() {
+          var el = document.getElementById("crossAnalysis");
+          if (!el || list.length < 10) { if (el) el.innerHTML = ""; return; }
+          function gb(b) { return EXT.gbif.species[b.sci] || 0; }
+          function tb(b) { return EXT.tbia.species[b.sci] || 0; }
+          function top10(fn) { return list.slice().sort(function (a, b) { return fn(b) - fn(a); }).slice(0, 10); }
+          function jaccard(a, b) {
+            var sa = {}, inter = 0;
+            a.forEach(function (x) { sa[x.slug] = true; });
+            b.forEach(function (x) { if (sa[x.slug]) inter++; });
+            return { inter: inter, j: inter / (a.length + b.length - inter) };
+          }
+          var tObs = top10(function (b) { return b.obs; }), tGb = top10(gb), tTb = top10(tb);
+          var jOG = jaccard(tObs, tGb), jOT = jaccard(tObs, tTb), jGT = jaccard(tGb, tTb);
+          /* 2 殘差落差：log10(本站) ~ log10(GBIF) */
+          var pts = list.filter(function (b) { return b.obs > 0 && gb(b) > 0; })
+            .map(function (b) { return { b: b, x: Math.log10(gb(b)), y: Math.log10(b.obs) }; });
+          var mx = pts.reduce(function (a, p) { return a + p.x; }, 0) / pts.length;
+          var my = pts.reduce(function (a, p) { return a + p.y; }, 0) / pts.length;
+          var sxy = 0, sxx = 0;
+          pts.forEach(function (p) { sxy += (p.x - mx) * (p.y - my); sxx += (p.x - mx) * (p.x - mx); });
+          var slope = sxx ? sxy / sxx : 0, intercept = my - slope * mx;
+          pts.forEach(function (p) { p.resid = p.y - (intercept + slope * p.x); });
+          var residSorted = pts.slice().sort(function (a, b) { return b.resid - a.resid; });
+          var residTop = residSorted.slice(0, 5), residBot = residSorted.slice(-5).reverse();
+          function residList(arr) {
+            return arr.map(function (p) {
+              return esc(p.b.zh) + "（殘差 " + (p.resid >= 0 ? "+" : "") + p.resid.toFixed(2) + "，本站 " + fmtNum(p.b.obs) + "／GBIF " + fmtNum(gb(p.b)) + "）";
+            }).join("、");
+          }
+          /* 3 居留型占比、4 保育類占比 */
+          var RES_ZH = { resident: "留鳥", winter: "冬候鳥", summer: "夏候鳥", passage: "過境鳥" };
+          var totObs = list.reduce(function (a, b) { return a + b.obs; }, 0) || 1;
+          var totGb = list.reduce(function (a, b) { return a + gb(b); }, 0) || 1;
+          var totTb = list.reduce(function (a, b) { return a + tb(b); }, 0) || 1;
+          function share(fn, tot, pred) {
+            return (list.filter(pred).reduce(function (a, b) { return a + fn(b); }, 0) / tot * 100).toFixed(1) + "%";
+          }
+          var resRows = ["resident", "winter", "summer", "passage"].map(function (r) {
+            var pred = function (b) { return b.res === r; };
+            if (!list.some(pred)) return "";
+            return "<tr><td>" + RES_ZH[r] + "</td><td class=\"num\">" + share(function (b) { return b.obs; }, totObs, pred) +
+              "</td><td class=\"num\">" + share(gb, totGb, pred) + "</td><td class=\"num\">" + share(tb, totTb, pred) + "</td></tr>";
+          }).join("");
+          var protPred = function (b) { return b.ps === "protected"; };
+          var protRow = "<tr><td><b>保育類</b></td><td class=\"num\">" + share(function (b) { return b.obs; }, totObs, protPred) +
+            "</td><td class=\"num\">" + share(gb, totGb, protPred) + "</td><td class=\"num\">" + share(tb, totTb, protPred) + "</td></tr>";
+          /* 5 空間重疊：熱點 vs 公民回報／iNaturalist（全資料，不隨篩選） */
+          var locMap = {};
+          (DATA.sightings || []).forEach(function (s) {
+            if (s.lat == null || s.lng == null) return;
+            if (!locMap[s.loc]) locMap[s.loc] = { loc: s.loc, lat: s.lat, lng: s.lng, n: 0 };
+            locMap[s.loc].n++;
+          });
+          var citizen = (DATA.reports || []).concat(DATA.inat || [])
+            .filter(function (r) { return r.lat != null && r.lng != null; });
+          function havKm(a, b) {
+            var R = 6371, dLat = (b.lat - a.lat) * Math.PI / 180, dLng = (b.lng - a.lng) * Math.PI / 180;
+            var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+              Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+            return 2 * R * Math.asin(Math.sqrt(h));
+          }
+          var locs = Object.keys(locMap).map(function (k) { return locMap[k]; });
+          locs.forEach(function (L) {
+            L.nearest = citizen.length ? Math.min.apply(null, citizen.map(function (c) { return havKm(L, c); })) : null;
+          });
+          var within1 = locs.filter(function (L) { return L.nearest != null && L.nearest <= 1; }).length;
+          var farLocs = locs.filter(function (L) { return L.nearest != null && L.nearest > 2; })
+            .sort(function (a, b) { return b.n - a.n; }).slice(0, 5);
+          /* 6 模型資料 × 外部量 */
+          var spPhotoGb = spearman(list.map(function (b) { var p = photoOf(b); return p ? p.tot : 0; }),
+            list.map(gb));
+          var spAudioGb = spearman(list.map(function (b) { var a = audioOf(b); return a ? a.rec : 0; }),
+            list.map(gb));
+          function spTxt(sp) { return sp ? "ρ(" + (sp.n - 2) + ") = " + fmtRho(sp.rho) + "，" + fmtP(sp.p) : "—"; }
+          el.innerHTML =
+            "<h3 style=\"margin:16px 0 8px;\">跨資料來源進階分析（目前篩選，空間重疊除外）</h3>" +
+            "<div class=\"tests tests3\">" +
+            "<div class=\"test\"><div class=\"k\">1 排名一致性：前 10 名重疊（Jaccard）</div>" +
+            "<div class=\"v\">本站×GBIF " + jOG.inter + "/10（J = " + jOG.j.toFixed(2) + "）</div>" +
+            "<div class=\"s\">本站×TBIA " + jOT.inter + "/10（J = " + jOT.j.toFixed(2) + "）；GBIF×TBIA " + jGT.inter + "/10（J = " + jGT.j.toFixed(2) + "）。三來源的常見種名單高度重疊。</div></div>" +
+            "<div class=\"test\"><div class=\"k\">5 空間重疊：熱點 × 公民紀錄</div>" +
+            "<div class=\"v\">" + within1 + "／" + locs.length + " 處熱點 1 公里內有公民紀錄</div>" +
+            "<div class=\"s\">公民紀錄 = 社群回報＋iNaturalist 共 " + citizen.length + " 筆有座標。" +
+            (farLocs.length ? "2 公里內無公民紀錄的熱點（依紀錄數）：" + farLocs.map(function (L) { return esc(L.loc) + "（" + L.n + " 筆，最近 " + L.nearest.toFixed(1) + " km）"; }).join("、") + "，可作 USR 公民參與推動的空白區。" : "所有熱點 2 公里內都有公民紀錄。") + "</div></div>" +
+            "<div class=\"test\"><div class=\"k\">6 模型資料 × GBIF 紀錄量</div>" +
+            "<div class=\"v\">照片 " + spTxt(spPhotoGb) + "</div>" +
+            "<div class=\"s\">語音 " + spTxt(spAudioGb) + "（每種上限 15 筆截斷）。照片訓練量與外部常見程度的關聯強於語音，反映語音資料受截斷與錄音可得性限制。</div></div>" +
+            "</div>" +
+            "<div class=\"grid2\" style=\"margin-top:12px;\">" +
+            "<div><h3>2 落差物種（log 本站對 log GBIF 迴歸殘差）</h3>" +
+            "<p class=\"caption\">本站相對外部特別多：" + residList(residTop) + "。</p>" +
+            "<p class=\"caption\">本站相對外部特別少：" + residList(residBot) + "。</p>" +
+            "<p class=\"caption\">殘差為 log10 尺度，+0.30 約等於本站紀錄為迴歸預期值的 2 倍。落差可能來自金門在地特色、本站熱點偏好、辨識難度或覆蓋不足，屬探索性分析，不作因果推論。</p></div>" +
+            "<div><h3>3＋4 居留型與保育類的紀錄占比</h3>" +
+            "<table class=\"dtable\" style=\"margin-top:6px;\"><thead><tr><th>類群</th><th>本站</th><th>GBIF</th><th>TBIA</th></tr></thead><tbody>" +
+            resRows + protRow + "</tbody></table>" +
+            "<p class=\"caption\">占比以目前篩選鳥種的紀錄合計為分母；三來源空間範圍與收錄方式不同，占比差異反映來源的類群偏好（如過境鳥停留短、易被本站漏記），不可解讀為族群比例。</p></div>" +
+            "</div>";
+          window.__crossApa = "進階跨來源分析顯示，三來源前 10 名常見種重疊本站×GBIF " + jOG.inter + " 種（Jaccard J = " + jOG.j.toFixed(2) +
+            "）、GBIF×TBIA " + jGT.inter + " 種（J = " + jGT.j.toFixed(2) + "）；" + locs.length + " 處熱點中 " + within1 +
+            " 處於 1 公里內有公民紀錄（社群回報與 iNaturalist 合計 " + citizen.length + " 筆）；照片訓練量與 GBIF 紀錄量之 Spearman 相關為 " +
+            (spPhotoGb ? "ρ(" + (spPhotoGb.n - 2) + ") = " + fmtRho(spPhotoGb.rho) + ", " + fmtPText(spPhotoGb.p) : "無法計算") + "。";
+        })();
         function apaSp(sp) { return sp ? "ρ(" + (sp.n - 2) + ") = " + fmtRho(sp.rho) + ", " + fmtPText(sp.p) : "無法計算"; }
         var apa = "跨來源對照顯示，本站觀測次數與 GBIF 金門周邊紀錄量呈顯著正相關（" + apaSp(spG) + "），與 TBIA 金門縣紀錄量亦呈顯著正相關（" + apaSp(spT) +
-          "），GBIF 與 TBIA 兩外部來源之間相關最高（" + apaSp(spGT) + "）。此結果表示三個來源對物種常見程度的排序大致一致，支持本站觀測次數作為相對常見程度指標的效度；惟三者來源重疊（同源自公民科學平台）且空間範圍不同，相關不構成獨立驗證，絕對筆數亦不可直接比較或相加。";
+          "），GBIF 與 TBIA 兩外部來源之間相關最高（" + apaSp(spGT) + "）。此結果表示三個來源對物種常見程度的排序大致一致，支持本站觀測次數作為相對常見程度指標的效度；惟三者來源重疊（同源自公民科學平台）且空間範圍不同，相關不構成獨立驗證，絕對筆數亦不可直接比較或相加。" + (window.__crossApa || "");
         var apaEl = document.getElementById("apaExt");
         apaEl.textContent = apa;
         apaEl.setAttribute("data-plain", apa);

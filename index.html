@@ -507,6 +507,7 @@
             <tbody id="extTopBody"></tbody>
           </table>
           <div class="tests tests3" id="extCorr" style="margin-top:12px;"></div>
+          <div id="crossAnalysis"></div>
           <h3 style="margin:16px 0 8px;">外部資料對照 APA 敘述（即時生成）</h3>
           <div class="apa-text" id="apaExt"></div>
           <div style="margin-top:10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -666,14 +667,14 @@
           <li><b>變項定義</b>：出現月份數（present_month_count）為「主要出現月份」數，非所有有紀錄的月份；熱點豐度為等級標示而非系統性調查計數。</li>
           <li><b>資料品質</b>：熱點資料的 habitat_type 有 236／237 筆為空值，判定不可分析，僅作資料品質討論；iNaturalist 快照中有 4 筆物種不在 100 種名錄內、5 筆座標缺失（部分為敏感物種座標模糊化）。</li>
           <li><b>小樣本</b>：保育類 16 種、外來種 3 種，組間推論保守；相關與組間差異不構成因果。</li>
-          <li><b>外部開放資料的限制</b>：GBIF 範圍為金門周邊經緯度矩形（含海域與鄰近海岸）、TBIA 為金門縣行政區，兩者空間範圍與收錄來源不同，且彼此及與本站紀錄重疊（同源自 eBird、iNaturalist 等公民科學平台），筆數僅供跨來源對照、不可相加或直接比較絕對量；相關係數反映的是「各來源對物種常見程度的排序是否一致」，不等於族群量驗證。Open-Meteo 潮汐為模式推估（約 8 公里解析度），海岸精度有限，僅作賞鳥時段參考，非正式潮汐預報。TBIA 因無瀏覽器跨域許可，使用建置快照並標示擷取時間。</li>
+          <li><b>外部開放資料的限制</b>：GBIF 範圍為金門周邊經緯度矩形（含海域與鄰近海岸）、TBIA 為金門縣行政區，兩者空間範圍與收錄來源不同，且彼此及與本站紀錄重疊（同源自 eBird、iNaturalist 等公民科學平台），筆數僅供跨來源對照、不可相加或直接比較絕對量；相關係數反映的是「各來源對物種常見程度的排序是否一致」，不等於族群量驗證。Open-Meteo 潮汐為模式推估（約 8 公里解析度），海岸精度有限，僅作賞鳥時段參考，非正式潮汐預報。TBIA 因無瀏覽器跨域許可，經本站 Worker 唯讀代理即時查詢（24 小時快取），失敗退回建置快照。</li>
           <li><b>SDG 對應的限制</b>：本頁 SDG 代理指標（如保育類占比、受脅物種數）為在地監測量，與官方指標（15.5.1 紅皮書指數等）的定義、範圍與計算方式不同，不可互換或宣稱達成目標；臺灣不在聯合國 SDG 資料庫國家列中，全球／東亞趨勢僅作脈絡對照，在地官方值應引用臺灣永續發展目標指標。</li>
           <li><b>模型資料集的限制</b>：照片與語音訓練彙總為物種層級快照（非即時 API），僅能做物種層級分析；語音錄音每種上限 15 筆，存在天花板截斷效應、壓縮物種間變異，涉及語音筆數的相關檢定力受限，未顯著結果應保守解讀；照片訓練量含遷移學習擴充影像（65 種、7,543 張），與金門在地影像在明細中分開呈現。</li>
         </ul>
       </section>
 
       <footer>
-        資料來源：<a href="https://kinmen-birds.pages.dev" target="_blank" rel="noopener">金門鳥類生態互動地圖</a>正式 API（鳥種主檔／棲地熱點／ iNaturalist 同步鳥訊／站內社群回報／金門天氣）；備援快照擷取於 2026-12-17 01:32（社群回報 01:42、天氣 01:30，Asia/Taipei），內容與擷取當下正式 API 及 JASP 分析用 CSV 一致。辨識模型資料（照片 v2 物種彙總／語音 Xeno-canto 彙總與 BirdNET benchmark）為研究者模型訓練彙總快照。外部開放資料：GBIF（api.gbif.org，金門周邊矩形鳥綱紀錄）與 Open-Meteo 海洋 API（marine-api.open-meteo.com）於瀏覽器端即時抓取、失敗退回快照；TBIA（tbiadata.tw，金門縣鳥類紀錄）因無跨域許可使用建置快照，快照擷取於 2026-12-17 11:37（Asia/Taipei）。聯合國 SDG API（unstats.un.org/sdgapi，指標 15.5.1 紅皮書指數 ER_RSK_LST，全球與東亞）於瀏覽器端即時抓取、失敗退回快照；臺灣 15.5.1 官方值 0.8618（2024，農業部）引自臺灣永續發展目標。統計量皆於瀏覽器端即時計算，未經伺服器處理。
+        資料來源：<a href="https://kinmen-birds.pages.dev" target="_blank" rel="noopener">金門鳥類生態互動地圖</a>正式 API（鳥種主檔／棲地熱點／ iNaturalist 同步鳥訊／站內社群回報／金門天氣）；備援快照擷取於 2026-12-17 01:32（社群回報 01:42、天氣 01:30，Asia/Taipei），內容與擷取當下正式 API 及 JASP 分析用 CSV 一致。辨識模型資料（照片 v2 物種彙總／語音 Xeno-canto 彙總與 BirdNET benchmark）為研究者模型訓練彙總快照。外部開放資料：GBIF（api.gbif.org，金門周邊矩形鳥綱紀錄）與 Open-Meteo 海洋 API（marine-api.open-meteo.com）於瀏覽器端即時抓取、失敗退回快照；TBIA（tbiadata.tw，金門縣鳥類紀錄）因無跨域許可，經本站 Worker 代理即時查詢（24 小時快取），失敗退回 2026-12-17 11:37 建置快照。聯合國 SDG API（unstats.un.org/sdgapi，指標 15.5.1 紅皮書指數 ER_RSK_LST，全球與東亞）於瀏覽器端即時抓取、失敗退回快照；臺灣 15.5.1 官方值 0.8618（2024，農業部）引自臺灣永續發展目標。統計量皆於瀏覽器端即時計算，未經伺服器處理。
       </footer>
     </div>
     <div class="tourcard" id="tourCard" hidden role="dialog" aria-label="RQ 導覽">
