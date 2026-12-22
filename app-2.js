@@ -969,6 +969,29 @@
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function () { fallbackCopy(txt); done(); });
         else { fallbackCopy(txt); done(); }
       });
+
+      function loadWebAnalytics() {
+        var el = document.getElementById("webAnalyticsBody");
+        if (!el) return;
+        fetch(API_BASE + "/web-analytics").then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+          var daily = (d.daily || []).slice(-14);
+          var max = Math.max.apply(null, daily.map(function (x) { return x.pageviews; }).concat([1]));
+          var bars = daily.map(function (x) {
+            var hgt = Math.max(2, Math.round(x.pageviews / max * 48));
+            return '<div style="flex:1; text-align:center;"><div title="' + x.date + '：' + x.pageviews + ' 次瀏覽" style="height:' + hgt + 'px; background:#0A97D9; border-radius:3px 3px 0 0; margin:0 1px;"></div><div style="font-size:10px; color:var(--muted);">' + x.date.slice(5) + '</div></div>';
+          }).join("");
+          var top = (d.topPages || []).slice(0, 5).map(function (p) {
+            return '<li>' + p.path + '：' + p.pageviews.toLocaleString() + ' 次</li>';
+          }).join("");
+          el.innerHTML = '<div class="v" style="font-size:20px;">近 30 天瀏覽 ' + d.pageviews.toLocaleString() + ' 次・訪次 ' + d.visits.toLocaleString() + '</div>' +
+            (daily.length ? '<div style="display:flex; align-items:flex-end; margin-top:10px;">' + bars + '</div>' : '<div style="margin-top:6px;">尚無瀏覽資料（追蹤剛啟用，瀏覽後數分鐘開始出現）。</div>') +
+            (top ? '<div style="margin-top:8px;">熱門頁面<ul style="margin:4px 0 0 18px;">' + top + '</ul></div>' : '') +
+            '<div style="margin-top:6px; color:var(--muted);">查詢時間：' + new Date(d.fetchedAt).toLocaleString("zh-TW") + '</div>';
+        }).catch(function () {
+          el.textContent = "目前無法取得瀏覽記錄（代理端點未回應），稍後重新整理再試。";
+        });
+      }
+      loadWebAnalytics();
       loadSdg();
 
       /* ================= 頂部欄分頁 ================= */
