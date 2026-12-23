@@ -697,6 +697,39 @@
     <script>
       /* 圖表右鍵下載透明 PNG：對任一 SVG 圖表按右鍵即下載 3 倍解析度透明底圖 */
       document.addEventListener("contextmenu", function (e) {
+        /* HTML 圖表（熱力圖、地點排行）右鍵下載透明 PNG */
+        var htmlChart = e.target.closest ? e.target.closest("#heatmap, #locRank") : null;
+        if (htmlChart) {
+          e.preventDefault();
+          var scale = 3, box = htmlChart.getBoundingClientRect();
+          var c = document.createElement("canvas");
+          c.width = Math.ceil(box.width * scale); c.height = Math.ceil(box.height * scale);
+          var ctx = c.getContext("2d"); ctx.scale(scale, scale);
+          htmlChart.querySelectorAll("*").forEach(function (el) {
+            var r = el.getBoundingClientRect(); if (!r.width || !r.height) return;
+            var cs = getComputedStyle(el);
+            if (cs.backgroundColor && cs.backgroundColor !== "rgba(0, 0, 0, 0)" && cs.backgroundColor !== "transparent") {
+              ctx.fillStyle = cs.backgroundColor;
+              ctx.beginPath();
+              if (ctx.roundRect) ctx.roundRect(r.left - box.left, r.top - box.top, r.width, r.height, parseFloat(cs.borderRadius) || 0);
+              else ctx.rect(r.left - box.left, r.top - box.top, r.width, r.height);
+              ctx.fill();
+            }
+            var txt = Array.from(el.childNodes).filter(function (n) { return n.nodeType === 3; }).map(function (n) { return n.textContent.trim(); }).join("");
+            if (txt) {
+              ctx.fillStyle = cs.color; ctx.font = cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+              ctx.textAlign = "center"; ctx.textBaseline = "middle";
+              ctx.fillText(txt, r.left - box.left + r.width / 2, r.top - box.top + r.height / 2);
+            }
+          });
+          c.toBlob(function (blob) {
+            var a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = (htmlChart.id === "heatmap" ? "月份熱力圖" : "地點排行") + "-transparent.png";
+            a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+          }, "image/png");
+          return;
+        }
         var svg = e.target.closest ? e.target.closest("svg") : null;
         if (!svg || !svg.getAttribute("viewBox")) return;
         e.preventDefault();
