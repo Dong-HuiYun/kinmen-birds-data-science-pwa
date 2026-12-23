@@ -694,6 +694,42 @@
     <script src="data.js"></script>
     <script src="app-1.js"></script>
     <script src="app-2.js"></script>
+    <script>
+      /* 圖表右鍵下載透明 PNG：對任一 SVG 圖表按右鍵即下載 3 倍解析度透明底圖 */
+      document.addEventListener("contextmenu", function (e) {
+        var svg = e.target.closest ? e.target.closest("svg") : null;
+        if (!svg || !svg.getAttribute("viewBox")) return;
+        e.preventDefault();
+        var clone = svg.cloneNode(true);
+        var orig = [svg].concat(Array.from(svg.querySelectorAll("*")));
+        var copy = [clone].concat(Array.from(clone.querySelectorAll("*")));
+        var props = ["fill","fill-opacity","stroke","stroke-width","stroke-opacity","stroke-dasharray","opacity","font-family","font-size","font-weight","text-anchor"];
+        orig.forEach(function (el, i) {
+          var cs = getComputedStyle(el), st = "";
+          props.forEach(function (p) { var v = cs.getPropertyValue(p); if (v) st += p + ":" + v + ";"; });
+          copy[i].setAttribute("style", st);
+          copy[i].removeAttribute("class");
+        });
+        var vb = svg.getAttribute("viewBox").split(/\s+/).map(Number);
+        var W = vb[2], H = vb[3], scale = 3;
+        clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+        clone.setAttribute("width", W * scale); clone.setAttribute("height", H * scale);
+        var xml = new XMLSerializer().serializeToString(clone);
+        var img = new Image();
+        img.onload = function () {
+          var c = document.createElement("canvas");
+          c.width = W * scale; c.height = H * scale;
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          c.toBlob(function (blob) {
+            var a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = (svg.getAttribute("aria-label") || "chart") + "-transparent.png";
+            a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+          }, "image/png");
+        };
+        img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
+      });
+    </script>
       <script>
       if ("serviceWorker" in navigator) {
         window.addEventListener("load", () => {
