@@ -456,7 +456,7 @@
               <thead><tr><th>方案</th><th>Accuracy</th><th>Top-3</th><th>Macro-F1</th></tr></thead>
               <tbody id="benchBody"></tbody>
             </table>
-            <p class="caption">評估方式：錄音級 7 折分組交叉驗證（同一支錄音切出的片段不跨折），無資料洩漏；僅納入錄音 ≥ 4 筆的物種。融合方案三項指標皆最佳。</p>
+            <p class="caption">評估方式：錄音者×物種分組 7 折交叉驗證（同一錄音者同物種的錄音不跨折，比錄音級分組更嚴格），無資料洩漏；僅納入錄音 ≥ 4 筆的物種。融合方案三項指標皆最佳。</p>
           </div>
         </div>
         <div style="margin-top:18px;">
@@ -573,13 +573,13 @@
             <div class="k">在地問題三：生態教育與公民參與門檻</div>
             <div class="s" style="margin-top:4px;">在地居民與學生辨識鳥種、參與監測的門檻高，觀測紀錄也分散在不同平台難以彙整。</div>
             <div class="v" style="font-size:15px; margin-top:8px;">本頁回應：AI 照片／語音辨識＋社群回報＋開放資料串接</div>
-            <div class="s">融合辨識準確率 .8524 降低辨識門檻；社群回報與 iNaturalist、GBIF、TBIA 串接讓在地觀測進入全球資料庫，對應 SDG 4.7 與 17.18。</div>
+            <div class="s">照片＋語音門控融合準確率 .9459（同物種合成配對 benchmark，非現場成功率）降低辨識門檻；社群回報與 iNaturalist、GBIF、TBIA 串接讓在地觀測進入全球資料庫，對應 SDG 4.7 與 17.18。</div>
           </div>
         </div>
         <p class="caption">USR 成效的量測方式（建議寫入報告）：平台使用量（回報筆數、辨識次數）、監測覆蓋（熱點與物種紀錄成長）、教育參與（課程／活動人次）與保育決策引用次數；本頁的社群回報與跨來源紀錄量可作為前兩項的基線。成效屬過程指標，不等同於族群量改善，因果宣稱需長期監測設計支持。</p>
         <div class="test" style="border-top:6px solid #56C02B; margin-top:12px;">
           <div class="k">USR 成效基線表（第一期，2026-12-17）</div>
-          <div style="overflow-x:auto; margin-top:8px;"><table class="dtable"><thead><tr><th>面向</th><th>基線值</th><th>口徑與來源</th></tr></thead><tbody><tr><td>納入鳥種</td><td>100 種</td><td>本站 birds 主檔</td></tr><tr><td>保育類</td><td>16 種（16%）</td><td>protected_status = protected</td></tr><tr><td>外來種</td><td>3 種</td><td>藍孔雀、環頸雉、家鴿</td></tr><tr><td>遷徙性鳥種</td><td>68 種</td><td>冬候 49＋夏候 10＋過境 9（留鳥 32）</td></tr><tr><td>本站觀測量</td><td>7,632</td><td>100 種 obs_count 合計；彙總紀錄量，非個體數、非努力量校正值</td></tr><tr><td>熱點覆蓋</td><td>39 處、237 筆、涵蓋 83 種</td><td>熱點紀錄檔（sightings）</td></tr><tr><td>社群回報</td><td>13 筆</td><td>已審核通過（2026-12-19 已增至 15 筆）</td></tr><tr><td>iNaturalist 近期鳥訊</td><td>15 筆</td><td>快照值，即時值會變動</td></tr><tr><td>照片模型資料</td><td>19,397 張</td><td>100 種訓練照片合計（快照）</td></tr><tr><td>語音模型資料</td><td>1,394 筆</td><td>每種上限 15 筆截斷，比較須同口徑</td></tr><tr><td>融合辨識準確率</td><td>.8524</td><td>照片＋語音 benchmark，非現場成功率</td></tr><tr><td>GBIF 對照量</td><td>793,639</td><td>100 種串接合計；矩形鳥綱總量 920,424 口徑不同不可混用</td></tr><tr><td>TBIA 對照量</td><td>1,273,441</td><td>100 種串接合計；金門縣總量 1,456,333 口徑不同不可混用</td></tr><tr><td>主網站瀏覽記錄</td><td>2026-12-22 啟用</td><td>Cloudflare Web Analytics 匿名彙總，啟用前不回溯（見下方卡片）</td></tr></tbody></table></div>
+          <div style="overflow-x:auto; margin-top:8px;"><table class="dtable"><thead><tr><th>面向</th><th>基線值</th><th>口徑與來源</th></tr></thead><tbody><tr><td>納入鳥種</td><td>100 種</td><td>本站 birds 主檔</td></tr><tr><td>保育類</td><td>16 種（16%）</td><td>protected_status = protected</td></tr><tr><td>外來種</td><td>3 種</td><td>藍孔雀、環頸雉、家鴿</td></tr><tr><td>遷徙性鳥種</td><td>68 種</td><td>冬候 49＋夏候 10＋過境 9（留鳥 32）</td></tr><tr><td>本站觀測量</td><td>7,632</td><td>100 種 obs_count 合計；彙總紀錄量，非個體數、非努力量校正值</td></tr><tr><td>熱點覆蓋</td><td>39 處、237 筆、涵蓋 83 種</td><td>熱點紀錄檔（sightings）</td></tr><tr><td>社群回報</td><td>13 筆</td><td>已審核通過（2026-12-19 已增至 15 筆）</td></tr><tr><td>iNaturalist 近期鳥訊</td><td>15 筆</td><td>快照值，即時值會變動</td></tr><tr><td>照片資料池</td><td>19,397 張</td><td>金門 11,854 張（訓練 8,466＋驗證 1,688＋測試 1,700）＋遷移候選池 7,543 張；最終模型僅用選擇性子集</td></tr><tr><td>語音模型資料</td><td>1,365 筆（96 種）</td><td>Xeno-canto 蒐集總量（xc_id 去重），每種上限 15 筆；專屬分類器評估 1,362 筆（94 種）</td></tr><tr><td>鳥音融合準確率</td><td>.8524</td><td>BirdNET 白名單 0.4＋專屬 LR 0.6，94 種錄音者×物種分組交叉驗證，非現場成功率；照片＋語音門控融合為 .9459（1,700 組同物種合成配對）</td></tr><tr><td>GBIF 對照量</td><td>793,639</td><td>100 種串接合計；矩形鳥綱總量 920,424 口徑不同不可混用</td></tr><tr><td>TBIA 對照量</td><td>1,273,441</td><td>100 種串接合計；金門縣總量 1,456,333 口徑不同不可混用</td></tr><tr><td>主網站瀏覽記錄</td><td>2026-12-22 啟用</td><td>Cloudflare Web Analytics 匿名彙總，啟用前不回溯（見下方卡片）</td></tr></tbody></table></div>
           <p class="caption">下一期以同口徑重抓比較：同一組 100 種、同一串接方式；鳥種增減另列不直接比總量；語音維持每種 15 筆上限口徑；GBIF／TBIA 與本站紀錄重疊，三來源不可相加。成效敘述限於監測覆蓋、參與量與教育使用，不推論族群量變化或達成 SDG。</p>
         </div>
         <div class="test" style="border-top:6px solid #0A97D9; margin-top:12px;">
